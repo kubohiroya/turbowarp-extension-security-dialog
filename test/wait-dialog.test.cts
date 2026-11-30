@@ -64,17 +64,19 @@ test('escape is refused, and disposal takes the dialog down and keeps it down', 
     dom.window.close();
 });
 
-test('the dialog brings its own styles, once per document', async () => {
+test('the dialog sits in the shared Plus frame with no × and no styles of its own', async () => {
     const dom = fixture();
     const document = dom.window.document;
-    const first = createExtensionWaitDialog(document, 'en', {delayMs: 0});
-    const second = createExtensionWaitDialog(document, 'en', {delayMs: 0});
-    first.show({url: 'https://example.test/a.js', attempt: 2, attempts: 3});
-    second.show({url: 'https://example.test/b.js', attempt: 2, attempts: 3});
+    const dialog = createExtensionWaitDialog(document, 'en', {delayMs: 0});
+    dialog.show({url: 'https://example.test/a.js', attempt: 2, attempts: 3});
     await settle(30);
-    // A host that builds JavaScript only still gets a centred dialog, not an unstyled box.
-    const injected = document.querySelectorAll('[data-twextsec-wait-style]');
-    assert.equal(injected.length, 1);
-    assert.match(injected[0].textContent, /\.twextsec-wait\{position:fixed/);
-    first.dispose(); second.dispose(); dom.window.close();
+    const element = shown(document);
+    assert.equal(element.classList.contains('tw-plus-dialog'), true);
+    assert.equal(element.querySelector('.tw-plus-dialog__title').textContent, 'Fetching an extension');
+    assert.equal(element.getAttribute('aria-labelledby'), element.querySelector('.tw-plus-dialog__title').id);
+    // It cannot be dismissed, so the frame draws no ×.
+    assert.equal(element.querySelector('.tw-plus-dialog__close'), null);
+    // The frame's look comes from the shared stylesheet the host loads, not from injected CSS.
+    assert.equal(document.querySelectorAll('style').length, 0);
+    dialog.dispose(); dom.window.close();
 });

@@ -239,6 +239,12 @@ stopping one halfway has no rollback behind it yet, so either button would offer
 does not exist and could leave the project in a state nothing restores. Escape is refused for the
 same reason.
 
+This dialog and the permission dialog (`./permission-ui`) are drawn in the shared Plus dialog frame,
+`createPlusDialog` from `@kubohiroya/turbowarp-plus-editor-windows`. The frame's header, ×, colours
+and backdrop come from that package's `styles.css`, which the host loads; this package injects no
+styles for them. The permission dialog's × and Escape refuse, the same as “Deny”. A page that loads
+neither stylesheet still gets the browser's own modal in the middle of the screen.
+
 Showing is delayed by `delayMs` (300 by default), because the shortest wait is one backoff: a
 dialog that appeared and vanished inside half a second would read as a flicker and steal focus
 for nothing. It carries its own styles, injected once per document, because not every host is a

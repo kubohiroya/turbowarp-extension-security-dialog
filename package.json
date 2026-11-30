@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-extension-security-dialog",
-  "version": "0.15.3",
+  "version": "0.16.0",
   "description": "Batch extension security review, previews and per-project defaults for TurboWarp hosts",
   "type": "module",
   "author": {
@@ -127,6 +127,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@kubohiroya/turbowarp-extension-manifest": "0.9.1"
+    "@kubohiroya/turbowarp-extension-manifest": "0.9.1",
+    "@kubohiroya/turbowarp-plus-editor-windows": "0.3.0"
   }
 }

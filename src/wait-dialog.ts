@@ -4,32 +4,11 @@ export interface ExtensionWaitDialog {
     dispose(): void;
 }
 
+import {createPlusDialog} from '@kubohiroya/turbowarp-plus-editor-windows';
 import {formatMessage} from './messages.js';
 
-// The dialog carries its own styles because its hosts are not all CSS pipelines: the Editor
-// bundles this package's stylesheet, but the single-HTML runtime and the packager page build
-// JavaScript only and would render an unstyled box. Injecting is idempotent per document.
-const styles = '.twextsec-wait{position:fixed;left:50vw;top:50vh;right:auto;bottom:auto;margin:0;' +
-    'transform:translate(-50%,-50%);box-sizing:border-box;width:min(440px,calc(100vw - 32px));' +
-    'border:1px solid var(--ui-black-transparent,#0000001a);border-radius:12px;padding:20px 24px;' +
-    'color:var(--ui-modal-foreground,#263145);background:var(--ui-modal-background,#fff);' +
-    'box-shadow:0 16px 48px #0000004d;font:inherit}' +
-    '.twextsec-wait::backdrop{background:#111827a6}' +
-    // showModal focuses the dialog itself because nothing inside it is focusable. The ring marks
-    // a place the keyboard cannot go, so drop it; the backdrop already shows what has the screen.
-    '.twextsec-wait:focus,.twextsec-wait:focus-visible{outline:none}' +
-    '.twextsec-wait h2{margin:0 0 10px;font-size:1.05em}' +
-    '.twextsec-wait p{margin:0 0 8px}' +
-    '.twextsec-wait-source{overflow-wrap:anywhere;font-size:.85em;opacity:.7}' +
-    '.twextsec-wait-note{margin-bottom:0;font-size:.9em;opacity:.8}';
-
-const injectStyles = (document: Document) => {
-    if (!document.head || document.querySelector('[data-twextsec-wait-style]')) return;
-    const element = document.createElement('style');
-    element.setAttribute('data-twextsec-wait-style', '');
-    element.textContent = styles;
-    document.head.appendChild(element);
-};
+// The frame, its colours and its backdrop are the shared Plus dialog's
+// (`@kubohiroya/turbowarp-plus-editor-windows/styles.css`); this file adds no styles of its own.
 
 const text = (document: Document, tag: string, value: string, className?: string) => {
     const element = document.createElement(tag);
@@ -73,20 +52,22 @@ export function createExtensionWaitDialog(document: Document, locale = 'en', {de
     const open = () => {
         timer = null;
         if (disposed || dialog || !document || !document.body) return;
-        injectStyles(document);
-        dialog = document.createElement('dialog');
-        dialog.className = 'twextsec-wait';
+        const frame = createPlusDialog(document, {
+            title: formatMessage(locale, 'fetchWaitTitle'),
+            size: 'small',
+            // Escape would close it without stopping anything, so the frame offers no × and ignores Esc.
+            dismissible: false,
+            className: 'twextsec-wait'
+        });
+        dialog = frame.dialog;
         dialog.setAttribute('data-testid', 'twextsec-wait');
         dialog.setAttribute('aria-live', 'polite');
-        dialog.appendChild(text(document, 'h2', formatMessage(locale, 'fetchWaitTitle')));
         const attempt = text(document, 'p', '');
         attempt.setAttribute('data-twextsec-wait', 'attempt');
         const source = text(document, 'p', '', 'twextsec-wait-source');
         source.setAttribute('data-twextsec-wait', 'source');
-        dialog.append(attempt, source,
+        frame.body.append(attempt, source,
             text(document, 'p', formatMessage(locale, 'fetchWaitNote'), 'twextsec-wait-note'));
-        // Escape would close it without stopping anything, so refuse the request and stay.
-        dialog.addEventListener('cancel', event => event.preventDefault());
         document.body.appendChild(dialog);
         render();
         try {

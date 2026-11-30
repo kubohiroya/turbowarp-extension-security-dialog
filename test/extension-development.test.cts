@@ -103,7 +103,9 @@ test('cancelling connection is one request and all close paths stay blocked unti
     const Frame = ({onCancel, children}) => {cancelFrame = onCancel; return React.createElement('div', null, children);};
     const view = fixture({adding: true, DialogFrame: Frame, onCancelAdd: () => view.calls.push(['cancel'])});
     act(() => cancelFrame());
-    assert.equal(button('Close').disabled, true);
+    // Framed, the header's × is the only close; the foot repeats none.
+    assert.equal(button('Close'), undefined);
+    assert.deepEqual(view.calls, []);
     assert.equal(host.querySelector('input').disabled, true);
     click(button('Cancel connecting'));
     assert.equal(button('Cancel connecting').disabled, true);

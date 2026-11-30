@@ -2,11 +2,14 @@
 /**
  * What this distribution shows while an extension is being verified, and when one asks to run.
  *
- * Moved from the fork's `src/lib/tw-plus-permission-ui.js` unchanged. Every string, both languages
- * and all of the styling are this distribution's: the GUI only needs something that can ask.
+ * Moved from the fork's `src/lib/tw-plus-permission-ui.js`. Every string and both languages are this
+ * distribution's: the GUI only needs something that can ask. The approval dialog sits in the shared Plus
+ * dialog frame (`@kubohiroya/turbowarp-plus-editor-windows`), whose stylesheet the host loads; the
+ * field list is styled by this package's `styles.css`.
  */
 
 import type {DiagnosticEvent} from '@kubohiroya/turbowarp-extension-loader';
+import {createPlusDialog} from '@kubohiroya/turbowarp-plus-editor-windows';
 import {createExtensionWaitDialog} from './index.js';
 
 const text = <T extends keyof HTMLElementTagNameMap>(document: Document, tag: T, value: string, attributes: Record<string, string> = {}) => {
@@ -40,8 +43,7 @@ export function createPlusPermissionUI (document: Document, locale = 'ja', {show
     if (document && document.body) {
         const style = document.createElement('style');
         style.setAttribute('data-tw-plus-permission-style', '');
-        // Native dialog auto margins follow the overflowing host layout; use viewport units.
-        style.textContent = '.tw-plus-permission{position:fixed;left:50vw;top:50vh;right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%);box-sizing:border-box;max-width:min(680px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--ui-black-transparent,#64748b);border-radius:14px;padding:24px;color:var(--ui-modal-foreground,#172033);background:var(--ui-modal-background,white);font:15px/1.5 system-ui,sans-serif;box-shadow:0 20px 70px #0005}.tw-plus-permission::backdrop{background:#111827a6}.tw-plus-permission h2{margin:0 0 12px}.tw-plus-permission dl{display:grid;grid-template-columns:120px 1fr;gap:8px;margin:20px 0}.tw-plus-permission dt{font-weight:700}.tw-plus-permission dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.tw-plus-permission menu{display:flex;justify-content:flex-end;gap:12px;padding:0;margin-bottom:0}.tw-plus-permission button{font:inherit;border:1px solid var(--ui-black-transparent,#64748b);padding:10px 16px;border-radius:8px;background:var(--ui-secondary,white);color:inherit;cursor:pointer}.tw-plus-permission button:focus-visible{outline:3px solid var(--looks-secondary,#3b82f6);outline-offset:3px}.tw-plus-permission button[data-testid="tw-plus-allow"]{background:#1d4ed8;color:white;border-color:#1d4ed8}.tw-plus-diagnostics{position:fixed;right:12px;top:4px;z-index:10000;max-width:min(600px,90vw);max-height:45vh;overflow:auto;border:1px solid var(--ui-black-transparent,transparent);border-radius:7px;background:var(--ui-modal-background,#fff);color:var(--ui-modal-foreground,#172033);box-shadow:0 2px 12px #0004;font:12px/1.5 system-ui,sans-serif}.tw-plus-diagnostics summary{padding:6px 10px;cursor:pointer}.tw-plus-diagnostics ol{padding:0 20px 10px 30px;overflow-wrap:anywhere}.tw-plus-diagnostics li[data-error="true"]{color:var(--block-editor-error-text,#b91c1c)}';
+        style.textContent = '.tw-plus-diagnostics{position:fixed;right:12px;top:4px;z-index:10000;max-width:min(600px,90vw);max-height:45vh;overflow:auto;border:1px solid var(--ui-black-transparent,transparent);border-radius:7px;background:var(--ui-modal-background,#fff);color:var(--ui-modal-foreground,#172033);box-shadow:0 2px 12px #0004;font:12px/1.5 system-ui,sans-serif}.tw-plus-diagnostics summary{padding:6px 10px;cursor:pointer}.tw-plus-diagnostics ol{padding:0 20px 10px 30px;overflow-wrap:anywhere}.tw-plus-diagnostics li[data-error="true"]{color:var(--block-editor-error-text,#b91c1c)}';
         // Keep the full accessible name while avoiding narrow editor header overlap.
         style.textContent += '@media(max-width:580px){.tw-plus-diagnostics:not([open]) summary{font-size:0}.tw-plus-diagnostics:not([open]) summary::after{content:"ⓘ";font-size:18px;line-height:1}}';
         if (!document.querySelector('[data-tw-plus-permission-style]')) document.head.appendChild(style);
@@ -93,12 +95,18 @@ export function createPlusPermissionUI (document: Document, locale = 'ja', {show
             diagnostics({type: 'review', id: code.id, sha256: code.sha256,
                 source: code.source, execution: code.execution});
             return new Promise<boolean>(resolve => {
-                const dialog = document.createElement('dialog');
-                dialog.className = 'tw-plus-permission';
+                let settled = false;
+                const frame = createPlusDialog(document, {
+                    title: label('拡張機能の実行を許可しますか？', 'Allow this extension to run?'),
+                    // Closing is refusing: the × and Esc do what “Deny” does, and say so.
+                    closeLabel: label('閉じる（許可しない）', 'Close (deny)'),
+                    size: 'medium',
+                    className: 'twextsec-permission',
+                    onRequestClose: () => cancel()
+                });
+                const dialog = frame.dialog;
                 dialog.setAttribute('data-testid', 'tw-plus-permission');
-                dialog.setAttribute('aria-label', label('拡張機能の実行を許可', 'Allow extension execution'));
-                dialog.appendChild(text(document, 'h2', label('拡張機能の実行を許可しますか？', 'Allow this extension to run?')));
-                dialog.appendChild(text(document, 'p', code.execution === 'sandboxed' ? label(
+                frame.body.appendChild(text(document, 'p', code.execution === 'sandboxed' ? label(
                     'この拡張は分離されたiframe内で実行され、Scratch.vmへ直接アクセスできません。取得元と内容を確認して許可してください。',
                     'This extension runs in an isolated iframe without direct access to Scratch.vm. Review its source and content before approving.') : label(
                     'この拡張はサンドボックス外で実行され、作品・エディター・このサイトのデータにアクセスできます。信頼できるコードだけを許可してください。',
@@ -119,20 +127,18 @@ export function createPlusPermissionUI (document: Document, locale = 'ja', {show
                     list.appendChild(text(document, 'dt', name));
                     list.appendChild(text(document, 'dd', value, {'data-field': key}));
                 }
-                dialog.appendChild(list);
-                dialog.appendChild(text(document, 'p', label('同じ内容・取得元への許可は、このエディターを閉じるまで保持されます。',
+                frame.body.appendChild(list);
+                frame.body.appendChild(text(document, 'p', label('同じ内容・取得元への許可は、このエディターを閉じるまで保持されます。',
                     'Approval for this exact content and source lasts until this editor is closed.')));
-                const controls = document.createElement('menu');
-                controls.className = 'tw-plus-dialog-actions';
                 const deny = text(document, 'button', label('許可しない', 'Deny'), {type: 'button', 'data-testid': 'tw-plus-deny', 'data-dialog-action': 'cancel'});
                 const allow = text(document, 'button', label('許可して実行', 'Allow and run'), {type: 'button', 'data-testid': 'tw-plus-allow', 'data-dialog-action': 'confirm'});
-                controls.appendChild(deny); controls.appendChild(allow); dialog.appendChild(controls);
-                let settled = false;
+                frame.actions(deny, allow);
                 const finish = (approved: boolean) => {
                     if (settled) return;
                     settled = true;
                     pending.delete(cancel);
                     if (signal) signal.removeEventListener('abort', cancel);
+                    frame.close();
                     dialog.remove();
                     resolve(approved === true);
                 };
@@ -140,7 +146,6 @@ export function createPlusPermissionUI (document: Document, locale = 'ja', {show
                 pending.add(cancel);
                 deny.addEventListener('click', cancel);
                 allow.addEventListener('click', () => finish(true));
-                dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
                 dialog.addEventListener('close', cancel);
                 if (signal) signal.addEventListener('abort', cancel, {once: true});
                 document.body.appendChild(dialog);

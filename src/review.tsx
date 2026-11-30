@@ -449,16 +449,6 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                     <p className="twextsec-intro">{t('unsandboxedWarning')}</p>
                     <p className="twextsec-intro">{t('openIndividual')}</p>
                     {allRequired && <p className="twextsec-note">{t('allRequiredIntro')}</p>}
-                    <menu className="twextsec-actions twextsec-open-actions">
-                        <button type="button" data-testid="twextsec-cancel" onClick={this.handleCancel}>{t('stop')}</button>
-                        <button type="button" data-testid="twextsec-individual"
-                            aria-expanded={this.state.individual}
-                            aria-pressed={this.state.individual}
-                            disabled={this.state.individual}
-                            onClick={() => this.setState({individual: true})}>{t('reviewIndividually')}</button>
-                        <button type="button" data-testid="twextsec-enable-all"
-                            onClick={this.handleEnableAll}>{t('enableAll')}</button>
-                    </menu>
                     {this.state.individual && <p className="twextsec-individual-heading" role="status">{t('individualMode')}</p>}
                 </>}
                 {failure && (
@@ -501,17 +491,37 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
             <div className="twextsec-review" data-mode={mode} data-individual={this.state.individual}>
                 {mode === 'add' ? <div className="twextsec-scroll">{content}</div> : content}
                 {anyUnsandboxed && (mode === 'add' || this.state.individual) && <UnsandboxedWarning t={t} />}
-                {(mode === 'add' || this.state.individual) && <menu className="twextsec-actions">
-                    {mode === 'add' && <button
+                {mode === 'add' ? <menu className="twextsec-actions">
+                    <button
                         type="button"
                         data-testid="twextsec-cancel"
+                        data-dialog-action="cancel"
                         onClick={this.handleCancel}
-                    >{t('cancel')}</button>}
+                    >{t('cancel')}</button>
                     <button
                         type="button"
                         data-testid="twextsec-complete"
+                        data-dialog-action="confirm"
                         onClick={this.handleComplete}
-                    >{t(mode === 'add' ? 'add' : 'runSelected')}</button>
+                    >{t('add')}</button>
+                </menu> : <menu className="twextsec-actions twextsec-open-actions">
+                    {/* The foot of the dialog, right-aligned: stopping on the left, the main action on the right. */}
+                    <button type="button" data-testid="twextsec-cancel" data-dialog-action="cancel"
+                        onClick={this.handleCancel}>{t('stop')}</button>
+                    <button type="button" data-testid="twextsec-individual"
+                        aria-expanded={this.state.individual}
+                        aria-pressed={this.state.individual}
+                        disabled={this.state.individual}
+                        onClick={() => this.setState({individual: true})}>{t('reviewIndividually')}</button>
+                    <button type="button" data-testid="twextsec-enable-all"
+                        data-dialog-action={this.state.individual ? undefined : 'confirm'}
+                        onClick={this.handleEnableAll}>{t('enableAll')}</button>
+                    {this.state.individual && <button
+                        type="button"
+                        data-testid="twextsec-complete"
+                        data-dialog-action="confirm"
+                        onClick={this.handleComplete}
+                    >{t('runSelected')}</button>}
                 </menu>}
             </div>
         );

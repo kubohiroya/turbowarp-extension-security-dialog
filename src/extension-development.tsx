@@ -184,7 +184,8 @@ export function ExtensionDevelopment({capabilities, sessions, locale = 'en', add
             {adding && onCancelAdd && <button type="button" disabled={cancelling} onClick={() => {
                 setCancelling(true); onCancelAdd();
             }}>{t.cancel}</button>}
-            <button type="button" disabled={adding} onClick={close}>{t.close}</button>
+            {/* Framed, the header's × closes it; a second close at the foot would only repeat it. */}
+            {!DialogFrame && <button type="button" disabled={adding} onClick={close}>{t.close}</button>}
         </div>
     </section>;
     return DialogFrame ? <DialogFrame title={t.title} onCancel={close}>{body}</DialogFrame> : body;
