@@ -14,3 +14,8 @@ jobs:
       - run: pnpm run check
       - run: pnpm exec playwright install --with-deps chromium
       - run: node --test test/wait.browser.ts test/review.browser.ts test/gallery.browser.ts test/published-extension.browser.ts test/extension-development.browser.ts
+
+  lowest-dependencies:
+    # Each ranged @kubohiroya dependency at the lowest version its range admits
+    # (turbowarp-plus-packages docs/dependency-range-policy.ja.md, 3.5).
+    uses: kubohiroya/turbowarp-plus-packages/.github/workflows/lowest-dependencies.yml@main
