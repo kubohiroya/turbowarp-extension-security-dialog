@@ -779,3 +779,30 @@ test('resource UI distinguishes missing and reviewed-empty declarations', () => 
     assert.equal(view.rowFor('empty').querySelector('.twextsec-resource-status').textContent, 'リソース利用の申告：なし');
     view.unmount();
 });
+
+test('opening puts its actions at the foot: stop on the left, the main action on the right', () => {
+    const view = render({mode: 'open', overview: true, entries: [cacheableRow('a'), cacheableRow('b')]});
+    const review = view.host.querySelector('.twextsec-review');
+    const actions = review.querySelector('.twextsec-open-actions');
+    // After the list, not above it.
+    assert.equal(review.lastElementChild, actions);
+    assert.equal(actions.compareDocumentPosition(view.rowFor('b')) & dom.window.Node.DOCUMENT_POSITION_PRECEDING, dom.window.Node.DOCUMENT_POSITION_PRECEDING);
+    const order = () => [...actions.querySelectorAll('button')].map(button =>
+        [button.dataset.testid, button.dataset.dialogAction || null]);
+    assert.deepEqual(order(), [['twextsec-cancel', 'cancel'], ['twextsec-individual', null],
+        ['twextsec-enable-all', 'confirm']]);
+    view.click('twextsec-individual');
+    // Reviewing each one makes running the choices the main action, still in the same row.
+    assert.deepEqual(order(), [['twextsec-cancel', 'cancel'], ['twextsec-individual', null],
+        ['twextsec-enable-all', null], ['twextsec-complete', 'confirm']]);
+    assert.equal(view.host.querySelectorAll('.twextsec-actions:not(.twextsec-row .twextsec-actions)').length, 1);
+    view.unmount();
+});
+
+test('adding marks cancel and add for the shared action row', () => {
+    const view = render({mode: 'add', entries: [catalogRow('a')]});
+    const actions = view.host.querySelector('.twextsec-review > .twextsec-actions');
+    assert.deepEqual([...actions.querySelectorAll('button')].map(button => button.dataset.dialogAction),
+        ['cancel', 'confirm']);
+    view.unmount();
+});

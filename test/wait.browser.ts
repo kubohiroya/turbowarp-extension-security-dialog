@@ -69,8 +69,10 @@ test('a wait that lasts takes the middle of a page that styles nothing itself', 
     assert.equal(await dialog.evaluate(element => element.open), true);
     assert.equal(await page.evaluate(() =>
         getComputedStyle(document.querySelector('[data-testid="twextsec-wait"]')).position), 'fixed');
-    assert.equal(await page.evaluate(() =>
-        document.querySelectorAll('[data-twextsec-wait-style]').length), 1);
+    // The frame's look is the shared Plus dialog stylesheet's, which the host loads; without it the
+    // browser's own modal still takes the middle, and nothing is injected in its place.
+    assert.equal(await page.evaluate(() => document.querySelectorAll('style').length), 0);
+    assert.equal(await dialog.locator('.tw-plus-dialog__title').textContent(), '機能拡張を取得しています');
     assert.match(await dialog.textContent(), /再試行しています（2\/3）/u);
     assert.match(await dialog.textContent(), /https:\/\/example\.test\/a\.js/u);
     assert.deepEqual(page.errors, []);
