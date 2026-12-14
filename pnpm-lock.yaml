@@ -9,15 +9,15 @@ importers:
   .:
     dependencies:
       '@kubohiroya/turbowarp-extension-manifest':
-        specifier: 0.9.1
-        version: 0.9.1
+        specifier: ^0.10.2
+        version: 0.10.2
       '@kubohiroya/turbowarp-plus-editor-windows':
-        specifier: 0.3.0
-        version: 0.3.0(react-dom@16.14.0(react@16.14.0))(react@16.14.0)
+        specifier: ^0.3.2
+        version: 0.3.2(react-dom@16.14.0(react@16.14.0))(react@16.14.0)
     devDependencies:
       '@kubohiroya/turbowarp-extension-loader':
-        specifier: 0.18.1
-        version: 0.18.1
+        specifier: ^0.19.2
+        version: 0.19.2
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
@@ -244,16 +244,16 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@kubohiroya/turbowarp-extension-loader@0.18.1':
-    resolution: {integrity: sha512-xi6ijdZ3wwMoVVQ5MmanYTkt5Aenumm/uz1FXP/uzClvT/4FpDA4ATfmjvpebj3E39gXyuoqw77AV2xa8mo/RQ==}
-    engines: {node: '>=26'}
+  '@kubohiroya/turbowarp-extension-loader@0.19.2':
+    resolution: {integrity: sha512-SaoeVctcDGupCs73X46Q/vhZLVCMNt+GztX2JYMwr7XSaV17/RuTu+FwCFynBWWtibF8OggGuHzfY74zWUojnw==}
+    engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-extension-manifest@0.9.1':
-    resolution: {integrity: sha512-/RfNPvFGFskDPTIo1rzNCdfkNVp7XdyIPG0TGqRR09CHm5eonJPfDanDvNFQcsUIuPfnlUyVaYJXDUiqzpgHDA==}
-    engines: {node: '>=24'}
+  '@kubohiroya/turbowarp-extension-manifest@0.10.2':
+    resolution: {integrity: sha512-EnCeCZOUzMxSZQcWH1JTgDcvehRy5VtQ/GZYQfTZuSbMorwStfcb+26dMPUQSzSnWsSIAsOECUMZARAxFrQ+hg==}
+    engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-plus-editor-windows@0.3.0':
-    resolution: {integrity: sha512-Z2VFVYGTnDgVyHH8wOl0O4o51G+TEXlNTT7hHPc1ELl5kiA3fErhpITa1nbxbDET4QlAUIk9mASyUm8KZx4RcA==}
+  '@kubohiroya/turbowarp-plus-editor-windows@0.3.2':
+    resolution: {integrity: sha512-Zv9QYdJE2ryOR4Od7V/hwA6uA2Qr+o9NlbjszmPdJa0z3Y0c5wN+RYPy4teSNOaVu6gvA+8wme0+lb1yJvTjkw==}
     peerDependencies:
       react: '>=16.14'
       react-dom: '>=16.14'
@@ -631,11 +631,11 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@kubohiroya/turbowarp-extension-loader@0.18.1': {}
+  '@kubohiroya/turbowarp-extension-loader@0.19.2': {}
 
-  '@kubohiroya/turbowarp-extension-manifest@0.9.1': {}
+  '@kubohiroya/turbowarp-extension-manifest@0.10.2': {}
 
-  '@kubohiroya/turbowarp-plus-editor-windows@0.3.0(react-dom@16.14.0(react@16.14.0))(react@16.14.0)':
+  '@kubohiroya/turbowarp-plus-editor-windows@0.3.2(react-dom@16.14.0(react@16.14.0))(react@16.14.0)':
     dependencies:
       react: 16.14.0
       react-dom: 16.14.0(react@16.14.0)
