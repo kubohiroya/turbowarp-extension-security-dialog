@@ -49,6 +49,11 @@ VM は機能拡張を1つずつ読み込み、そのたびに尋ねます。作�
 | `./react` | 画面そのもの `ExtensionReview` と、一覧の1行 `ExtensionRow` |
 | `./turbowarp` | VM を包んで問いを先に出す `installBatchExtensionLoader` |
 | `./styles.css`、`./webpack4.css` | 画面のスタイル。後者は CSS modules 向けにクラス名を `:global()` で包んだもの |
+| `./permission-ui` | 承認ダイアログと検証ログ `createPlusPermissionUI` |
+| `./load-errors` | 作品のエラー表示用の `describeExtensionLoadFailure` と `extensionLoadErrors` |
+| `./project-review`、`./project-review-channel`、`./project-review.css` | ホストが接続する作品を開くときの確認 `createProjectSecurityReview` と `createProjectReviewChannel` |
+| `./catalog-library`、`./catalog-library.css` | 機能拡張の追加画面の React コンポーネント `createCatalogLibrary` |
+| `./build-info` | 公開したビルドの版とソースのリビジョン（後述） |
 
 ## 画面
 
@@ -280,6 +285,22 @@ const uninstall = installBatchExtensionLoader(vm, review, defaultURLs, createDec
 
 断られた場合は `onComplete` が `null` を返し、読み込みは `isExtensionSecurityCancelled` が
 見分けられるエラーで止まります。ホストは拒否と不具合を取り違えません。
+
+## Editor の配線のためのホスト向け入口
+
+これらの入口は、ホストのポートを引数に受け取り、GUI のモジュールを import しません。
+
+**`./permission-ui`。** `createPlusPermissionUI(document, locale = 'ja', {showDiagnostics = true, onDiagnostic})` は `{diagnostics, requestApproval, dispose}` を返します。`requestApproval(code, {signal})` は Loader の `trustProvider` の問いで、拡張の ID・取得元・申告された発行者・版・SHA-256・実行方式・要求する権限を見せるモーダルです。「許可して実行」のときだけ `true` で解決し、「許可しない」・×・Esc・`signal` の abort はすべて `false` で解決します。`diagnostics(event)` は Loader の diagnostics ポートで、各イベントをページ内の折りたたみ式のログに追記し（直近 50 件。`showDiagnostics` が `false` なら出しません）、`onDiagnostic` へ渡し、Loader が再試行しているあいだは取得待ちのダイアログを出します。`dispose()` は開いている問いを取り消し、ログを消します。
+
+**`./load-errors`。** `describeExtensionLoadFailure(error)` は、失敗した拡張の読み込みを 1 つの `ExtensionLoadError` にします。メッセージに失敗した拡張の ID と、入れ子になった `cause` と `errors` のすべて（深さ 4 まで、循環は切る）を並べ、元のエラーを `cause` に持ちます。`extensionLoadErrors.isCancelled(error)` は、`TRUST_DENIED`・`CANCELLED`・`isExtensionSecurityCancelled` が認めるものに対して true で、拒否を故障として報告しないために使います。
+
+**`./project-review-channel`。** `createProjectReviewChannel()` は `{openPlusReview, pendingPlusReview, closePlusReview}` を返します。`openPlusReview(vm, manifest, readEmbeddedFile?)` は 1 回の読み込みのためのチャンネルを開き、確認はそこから Plus Manifest（と埋め込みの JS のバイト列）を読み、答えの `decisions` を書き戻します。`pendingPlusReview(vm)` でそれを探し、`closePlusReview(vm, channel)` で閉じます。
+
+**`./project-review`。** `createProjectSecurityReview({catalog, trusted, pendingReview, reviewedArchive, duringApproval, styles})` は `{identifyProject, plusReviewRows, frameFor, createSecurityReview}` を返します。`createSecurityReview()` は VM の前に置くオブジェクトを返し、`installBatchLoader({vm, showReview, defaultURLs, isTrusted, bannerFor})`（VM の読み込み経路を元に戻す関数を返す）、GUI のモーダル用の `render(...)`、`ownsKeyEvent(event)`（キーイベントが確認画面の中で起きたとき true）、`isCancelled(error)` を持ちます。カタログが保証する行は確認を要しません。`identifyProject(input)` は、覚えた答えのために作品に名前を付けます。Manifest の `uri` があればそれを、なければ `meta` と `projectVersion` を除いた内容の SHA-256 を使います。`embeddedExtensionName` も export します。
+
+**`./catalog-library`。** `createCatalogLibrary({catalog, readSettings, applySettings, loadExtensions, published, loaderEnabled, isRetryable, styles})` は、機能拡張の追加画面の React コンポーネントを返します。カタログを読み、`ExtensionReview`（`add` モード）に表示し、答えをホストのポート（たとえば Loader の `readPlusCatalogSettings` と `applyPlusCatalogSettings`）で適用し、`isRetryable(error)` が許せば「再試行」を出します。`published` を渡すと、公開済みの拡張をアドレスで解決して追加する画面が加わります。
+
+**`ExtensionDevelopment`**（`./react`）は、開発フォルダの接続・自動更新の切替・適用済みのビルド・診断を表示します。[docs/extension-development-ui.ja.md](docs/extension-development-ui.ja.md) に説明があります。
 
 ## 何を、どこに覚えるか
 

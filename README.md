@@ -47,6 +47,11 @@ revisions, bundle integrity, image hashes and interaction checks, and the
 | `./react` | `ExtensionReview`, the screen, and `ExtensionRow`, one row of its list |
 | `./turbowarp` | `installBatchExtensionLoader`, which wraps a VM so the question comes first |
 | `./styles.css`, `./webpack4.css` | The screen's styles; the second has class names wrapped in `:global()` for a CSS-modules build |
+| `./permission-ui` | `createPlusPermissionUI`, the approval dialog and the verification log |
+| `./load-errors` | `describeExtensionLoadFailure` and `extensionLoadErrors`, for the project error dialog |
+| `./project-review`, `./project-review-channel`, `./project-review.css` | `createProjectSecurityReview` and `createProjectReviewChannel`, the open-project review a host wires in |
+| `./catalog-library`, `./catalog-library.css` | `createCatalogLibrary`, the add-extensions screen as a React component |
+| `./build-info` | The version and source revision of the published build (see below) |
 
 ## The screen
 
@@ -270,6 +275,22 @@ or its code, and the dependency points one way: it defines the port, hosts imple
 
 Saying no resolves `onComplete` with `null`, and the load rejects with an error that
 `isExtensionSecurityCancelled` recognises, so a host can tell a refusal from a fault.
+
+## Host entries for the Editor's wiring
+
+These entries take the host's ports as arguments and import no GUI module.
+
+**`./permission-ui`.** `createPlusPermissionUI(document, locale = 'ja', {showDiagnostics = true, onDiagnostic})` returns `{diagnostics, requestApproval, dispose}`. `requestApproval(code, {signal})` is the Loader's `trustProvider` question: a modal that shows the extension ID, source, claimed publisher, version, SHA-256, execution mode and requested capabilities, and resolves `true` only for "Allow and run". "Deny", ×, Esc and an aborted `signal` all resolve `false`. `diagnostics(event)` is the Loader's diagnostics port: it appends each event to a collapsible log in the page (the last 50, shown unless `showDiagnostics` is `false`), forwards it to `onDiagnostic`, and shows the wait dialog while the Loader retries. `dispose()` cancels open questions and removes the log.
+
+**`./load-errors`.** `describeExtensionLoadFailure(error)` turns a failed extension load into one `ExtensionLoadError` whose message names the extensions that failed and lists every nested `cause` and `errors` entry (to a depth of four, cycles cut), with the original as `cause`. `extensionLoadErrors.isCancelled(error)` is true for `TRUST_DENIED`, `CANCELLED` and what `isExtensionSecurityCancelled` recognises, so a refusal is not reported as a fault.
+
+**`./project-review-channel`.** `createProjectReviewChannel()` returns `{openPlusReview, pendingPlusReview, closePlusReview}`. `openPlusReview(vm, manifest, readEmbeddedFile?)` opens a channel for one load, through which the review reads the Plus manifest (and embedded JS bytes) and writes its `decisions` back; `pendingPlusReview(vm)` finds it and `closePlusReview(vm, channel)` closes it.
+
+**`./project-review`.** `createProjectSecurityReview({catalog, trusted, pendingReview, reviewedArchive, duringApproval, styles})` returns `{identifyProject, plusReviewRows, frameFor, createSecurityReview}`. `createSecurityReview()` gives the object that is put in front of the VM: `installBatchLoader({vm, showReview, defaultURLs, isTrusted, bannerFor})` (returns the function that restores the VM's loading), `render(...)` for the GUI's modal, `ownsKeyEvent(event)` (true when a key event happened inside the review) and `isCancelled(error)`. Rows the catalog vouches for need no review. `identifyProject(input)` names a project for the remembered answers: its manifest `uri` when it has one, otherwise a SHA-256 of its content without `meta` and `projectVersion`. `embeddedExtensionName` is exported as well.
+
+**`./catalog-library`.** `createCatalogLibrary({catalog, readSettings, applySettings, loadExtensions, published, loaderEnabled, isRetryable, styles})` returns the React component for the add-extensions screen. It reads the catalog, shows it in `ExtensionReview` (`add` mode), applies the answer through the host's ports (for example the Loader's `readPlusCatalogSettings` and `applyPlusCatalogSettings`), and offers "Try again" when `isRetryable(error)` says so. `published` adds the screen that resolves and adds a published extension by address.
+
+**`ExtensionDevelopment`** (`./react`) shows a development folder's connection, auto-update switch, applied build and diagnostics. It is described in [docs/extension-development-ui.ja.md](docs/extension-development-ui.ja.md) (Japanese).
 
 ## What is remembered, and where
 
