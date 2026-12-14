@@ -491,7 +491,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
             <div className="twextsec-review" data-mode={mode} data-individual={this.state.individual}>
                 {mode === 'add' ? <div className="twextsec-scroll">{content}</div> : content}
                 {anyUnsandboxed && (mode === 'add' || this.state.individual) && <UnsandboxedWarning t={t} />}
-                {mode === 'add' ? <menu className="twextsec-actions">
+                {mode === 'add' ? <menu className="twextsec-actions tw-plus-dialog-actions">
                     <button
                         type="button"
                         data-testid="twextsec-cancel"
@@ -504,7 +504,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                         data-dialog-action="confirm"
                         onClick={this.handleComplete}
                     >{t('add')}</button>
-                </menu> : <menu className="twextsec-actions twextsec-open-actions">
+                </menu> : <menu className="twextsec-actions twextsec-open-actions tw-plus-dialog-actions">
                     {/* The foot of the dialog, right-aligned: stopping on the left, the main action on the right. */}
                     <button type="button" data-testid="twextsec-cancel" data-dialog-action="cancel"
                         onClick={this.handleCancel}>{t('stop')}</button>

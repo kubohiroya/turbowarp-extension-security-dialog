@@ -796,6 +796,8 @@ test('opening puts its actions at the foot: stop on the left, the main action on
     assert.deepEqual(order(), [['twextsec-cancel', 'cancel'], ['twextsec-individual', null],
         ['twextsec-enable-all', null], ['twextsec-complete', 'confirm']]);
     assert.equal(view.host.querySelectorAll('.twextsec-actions:not(.twextsec-row .twextsec-actions)').length, 1);
+    // The shared action-row class gives these buttons the same cancel and confirm icons as the other dialogs.
+    assert.ok(actions.classList.contains('tw-plus-dialog-actions'));
     view.unmount();
 });
 
@@ -804,5 +806,6 @@ test('adding marks cancel and add for the shared action row', () => {
     const actions = view.host.querySelector('.twextsec-review > .twextsec-actions');
     assert.deepEqual([...actions.querySelectorAll('button')].map(button => button.dataset.dialogAction),
         ['cancel', 'confirm']);
+    assert.ok(actions.classList.contains('tw-plus-dialog-actions'));
     view.unmount();
 });
