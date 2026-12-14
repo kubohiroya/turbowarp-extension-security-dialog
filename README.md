@@ -11,6 +11,11 @@ Licensed under [MPL-2.0](LICENSE). It carries no "Incompatible With Secondary Li
 it can be combined into a larger work distributed under GPL-3.0 — which is how the TurboWarp-Plus
 Editor ships it.
 
+0.8.5 is the npm release that added the dismissible notice, the layout of the selection controls,
+links to the extension page, release notes and contact, line breaks in descriptions, always-visible
+Add and Cancel buttons, and icons for execution and storage modes. For details, compatibility and
+rollback, see the [0.8.5 release record (Japanese)](https://github.com/kubohiroya/turbowarp-extension-security-dialog/blob/v0.8.5/docs/releases/0.8.5.ja.md).
+
 ## The problem it solves
 
 A VM loads extensions one at a time and asks about each as it goes. Opening a project becomes a
@@ -120,7 +125,8 @@ project opens in a new tab, leaving unsaved edits, undo history and running stat
 It does not automatically snapshot or reload the original project.
 Direct project URLs do not insert a start page into history. Their stopped screen disables Back
 when no previous page is available and offers an explicit action to return to confirmation for
-the same project. The dialog title explicitly identifies it as a confirmation.
+the same project. The dialog title explicitly identifies it as a confirmation
+("Confirmation: This project wants to run extensions").
 
 Adding from the catalog, or opening a mixed, optional, undeclared or failed batch, keeps the sandbox
 as the default and leaves the execution choices available. A choice contradicting a declaration is warned about.
@@ -133,13 +139,25 @@ whose rows are all trusted using `requiresReview`.
 moved from `remote-cacheable` to embedded bytes, or a row that has since become trusted, does not
 carry a stale answer into a screen that no longer offers it.
 
-In add mode, the checkbox, preview icon and extension name appear together. The catalog area
+In add mode, the checkbox, preview icon and extension name appear together, in that order from
+the left. Clicking the name or the icon also selects the row. The catalog area
 scrolls independently of Cancel and Add. Dismissing the unsandboxed notice preserves the selection
 and returns focus to the control that opened it.
 
+Cancel and Add stay at the bottom of the dialog at all times. Only the guidance, bulk-settings and
+list areas scroll, so a person can add or cancel without scrolling to the end. The warning
+snackbar sits above the action buttons and never covers them.
+
+Selecting an extension that runs without the sandbox shows the warning as a snackbar at the
+bottom of the screen. The list and its scroll position do not move, and it uses a dark navy
+background with white text in both light and dark themes. It never disappears on its own, and
+hiding it with Close changes neither the selection nor any permission. It stays hidden until every
+selection that needs the warning has been cleared, and appears again when one is selected again.
+
 Individual review keeps its top action visibly selected and disabled. Rows use the host's icon or
 the source's declared banner. Gallery images are resolved against the official catalog by the
-full extension URL, independently of source metadata loading. Missing or broken pictures use
+full extension URL, independently of source metadata loading. Picture and description fetches run
+in parallel and never hold up interaction or the permission decision. Missing or broken pictures use
 an unbranded common icon. Picture loading never grants execution permission.
 Gallery banners use a 180 by 90 area, with other extension previews sharing its 90px height. Square family block SVGs fill its height and
 stay centered without distortion. Opening a project can resolve the same catalog artwork by
@@ -147,10 +165,13 @@ its URL and pinned digest. Narrow screens stack the description and preview and 
 Display metadata can be read from HTTP(S), and relative banners resolve against the final source URL.
 When CORS prevents caching an image, it can still be displayed directly by the browser.
 
-For trusted entries, the trust badge links to the extension page when provided. Supported
-GitHub versions link to their release notes. The description preserves line breaks and turns
-HTTP(S) URLs and email addresses into links. The creator's contact appears next to their name
-when supplied.
+For trusted entries, the trust badge in the title line opens the registered extension page
+(`docsURL`) in a new tab. The version links to the matching `v{version}` release notes in the
+GitHub repository. When the extension page, repository or version is missing, the text is shown
+without a link. The description preserves line breaks and turns HTTP(S) URLs, `mailto:` links and
+email addresses into links. The creator's registered contact (`authorURL`) appears to the right of
+their name; HTTP(S) and `mailto:` are supported, and it is omitted when there is none. HTML is
+shown as text, and following a link does not change which extensions are selected.
 
 Execution trust and family membership are separate: only rows with host-confirmed
 `entry.state.plusFamily` use the Plus mark. Other trusted rows use an unbranded check.
@@ -327,7 +348,7 @@ what a bundle says about its members is theirs, not its own.
 pnpm install
 pnpm run typecheck
 pnpm run check   # build, unit tests, and a packing dry run
-node --test test/wait.browser.ts test/review.browser.ts
+node --test test/wait.browser.ts test/review.browser.ts # real-browser checks of the wait and review screens
 ```
 
 React and React DOM are peer dependencies, so the host supplies them. There are no runtime
@@ -350,6 +371,12 @@ The migrated `test/load-errors.test.cts`, `test/permission-ui.test.cts` and `tes
 The design record of the MPL-2.0 rewrite in 0.6.0 is in [the rewrite design (Japanese)](docs/mpl-rewrite.ja.md).
 
 When npm prepares a pinned GitHub archive without `.git`, the installer must pass its locked full SHA as `TWEXTSEC_SOURCE_REVISION`. The build records `sourceState: "git-archive"` and fails without a full SHA; the host verifies it against its manifest and lockfile.
+
+## Division of responsibility with the Editor's implementation
+
+The sources migrated from the Editor's own implementation and their license review are recorded
+in [EDITOR-MIGRATION.md](EDITOR-MIGRATION.md). The public APIs added for this import no GUI module;
+they receive the values, data and callbacks they need from the host.
 
 ## Resource declarations
 
