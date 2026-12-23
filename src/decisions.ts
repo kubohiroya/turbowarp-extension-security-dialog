@@ -3,14 +3,26 @@ import type {ExecutionDecision, LoadingMode, ReviewDecision, ReviewEntry} from '
 export type ReviewMode = 'add' | 'open';
 import {unsandboxedRequirement} from './metadata.js';
 
+/** A row whose bytes the host's catalog withdrew. Nobody can allow it, whatever they answered before. */
+export const isRevoked = (entry: ReviewEntry) => Boolean(entry?.state?.revoked);
+
+/** The answer with every withdrawn row refused, whatever it said about one. */
+export const refuseRevoked = (entries: ReviewEntry[], decisions: ReadonlyMap<string, ReviewDecision>) => {
+    const revoked = new Set(entries.filter(isRevoked).map(entry => entry.key));
+    return new Map([...decisions].map(([key, decision]): [string, ReviewDecision] =>
+        [key, revoked.has(key) ? {...decision, execution: 'deny'} : decision]));
+};
+
 /** A row listed in the catalog is trusted like the host's own gallery and is never asked about. */
-export const isTrusted = (entry: ReviewEntry) => Boolean(entry && entry.state && entry.state.trusted);
+export const isTrusted = (entry: ReviewEntry) => !isRevoked(entry) && Boolean(entry && entry.state && entry.state.trusted);
 
 /** A complete, non-empty opening batch may preset the only required execution mode. */
-export const allRequireUnsandboxed = (entries: ReviewEntry[]) => entries.length > 0 && entries.every(entry =>
-    !(entry.state && entry.state.error) &&
-    unsandboxedRequirement(entry.metadata || {}) === 'required'
-);
+export const allRequireUnsandboxed = (entries: ReviewEntry[]) => {
+    const runnable = entries.filter(entry => !isRevoked(entry));
+    return runnable.length > 0 && runnable.every(entry =>
+        !(entry.state && entry.state.error) &&
+        unsandboxedRequirement(entry.metadata || {}) === 'required');
+};
 
 /** The four forms, in the order someone adding an extension is offered them. */
 export const loadingModes: readonly LoadingMode[] = Object.freeze([
@@ -39,15 +51,15 @@ export const loadingChoices = (entry: ReviewEntry): LoadingMode[] => (
 /**
  * What a row may be allowed to do.
  *
- * A trusted row has no choice to make. Adding has no `deny` because not adding is what refusing
- * looks like there; opening does, because the project already names the extension and the person
- * still has to be able to say no to it.
+ * A trusted row has no choice to make, and neither has a withdrawn one. Adding has no `deny`
+ * because not adding is what refusing looks like there; opening does, because the project already
+ * names the extension and the person still has to be able to say no to it.
  * @param {object} entry The row.
  * @param {string} mode Either add or open.
  * @returns {Array<string>} The execution choices to offer, empty when there is nothing to choose.
  */
 export const executionChoices = (entry: ReviewEntry, mode: ReviewMode): ExecutionDecision[] => (
-    isTrusted(entry) ? [] :
+    isTrusted(entry) || isRevoked(entry) ? [] :
         mode === 'add' ? ['sandboxed', 'unsandboxed'] : ['deny', 'sandboxed', 'unsandboxed']
 );
 
@@ -64,7 +76,7 @@ export const executionChoices = (entry: ReviewEntry, mode: ReviewMode): Executio
  * @returns {object} The decision to start from.
  */
 export function defaultDecision(entry: ReviewEntry, _mode: ReviewMode, fallbackLoading: LoadingMode = 'remote-cacheable'): ReviewDecision {
-    const execution = isTrusted(entry) ? 'unsandboxed' : 'sandboxed';
+    const execution = isRevoked(entry) ? 'deny' : isTrusted(entry) ? 'unsandboxed' : 'sandboxed';
     const choices = loadingChoices(entry);
     // A row with nothing to choose is already loading the way its source is named, so the source
     // kind is the answer. Only `legacy` and `catalog` are not forms, and `catalog` has choices.
@@ -93,9 +105,10 @@ export function initialDecisions(entries: ReviewEntry[], mode: ReviewMode, {
     const allRequired = mode === 'open' && allRequireUnsandboxed(entries);
     return new Map(entries.map(entry => {
         const base = defaultDecision(entry, mode, fallbackLoading);
-        if (allRequired) base.execution = 'unsandboxed';
+        if (allRequired && !isRevoked(entry)) base.execution = 'unsandboxed';
         const previous = recorded.get(entry.key);
         if (!previous) return [entry.key, base];
+        // A withdrawn row offers no choices, so an earlier permission never survives here.
         const execution = !allRequired && executionChoices(entry, mode).includes(previous.execution) ?
             previous.execution : base.execution;
         const loading = previous.loading !== undefined && loadingChoices(entry).includes(previous.loading) ? previous.loading : base.loading;

@@ -21,7 +21,7 @@ import {ExtensionRow} from './extension-row.js';
 import {createGalleryPreviewResolver} from './gallery-preview.js';
 
 import {
-    allRequireUnsandboxed, contradictsDeclaration, executionChoices, initialDecisions, isTrusted, loadingChoices,
+    allRequireUnsandboxed, contradictsDeclaration, executionChoices, initialDecisions, isRevoked, isTrusted, loadingChoices,
     loadingModes
 } from './decisions.js';
 
@@ -300,7 +300,8 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
     handleEnableAll () {
         // Explicit consent applies to the whole batch; merely showing the controls grants nothing.
         this.setState(state => ({decisions: new Map([...state.decisions].map(([key, decision]) =>
-            [key, {...decision, execution: 'unsandboxed' as const}]))}), this.handleComplete);
+            [key, this.props.entries.some(entry => entry.key === key && isRevoked(entry)) ? decision :
+                {...decision, execution: 'unsandboxed' as const}]))}), this.handleComplete);
     }
     handleCancel () {
         this.props.onComplete(null);
@@ -332,7 +333,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
         const decision = this.state.decisions.get(entry.key)!;
         const metadata = this.metadataOf(entry);
         const executions = this.executionOptions(entry);
-        const loadings = loadingChoices(entry);
+        const loadings = isRevoked(entry) ? [] : loadingChoices(entry);
         const state = mode === 'add' ? selection.stateOf(entry.key) : null;
         const required = state === 'dependency';
         const roots = required ? [...(selection.requiredBy.get(entry.key) || [])] : [];
@@ -374,6 +375,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                         <span className="twextsec-requirement">{t('requirement-required')}</span>
                     )}
                 </div>
+                {isRevoked(entry) && <p className="twextsec-failed twextsec-revoked" role="note">{t('revoked')}</p>}
                 {failure && (
                     <Failure
                         failure={failure}
@@ -382,7 +384,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                     />
                 )}
                 <div className="twextsec-choices">
-                    {mode === 'open' && this.state.individual && !isTrusted(entry) && (
+                    {mode === 'open' && this.state.individual && !isTrusted(entry) && !isRevoked(entry) && (
                         <ExecutionButtons
                             value={decision.execution}
                             options={executions}
@@ -430,6 +432,11 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
         const t = this.t.bind(this);
         const selection = this.selection();
         const allRequired = this.allRequired();
+        // With nothing left to allow, the screen only says what will not run. A Plus manifest's row
+        // stops the whole project, as refusing it does, so there is no way on from there.
+        const revoked = mode === 'open' && entries.some(isRevoked);
+        const nothingToAllow = revoked && entries.every(entry => isRevoked(entry) || isTrusted(entry));
+        const stopped = revoked && entries.some(entry => isRevoked(entry) && entry.source.kind !== 'legacy');
         const rowExecutions = entries.filter(entry => !isTrusted(entry))
             .map(entry => this.state.decisions.get(entry.key)?.execution);
         const bulkExecution = rowExecutions.every(execution => execution === rowExecutions[0]) ?
@@ -443,7 +450,8 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
             .filter(mode => entries.some(entry => loadingChoices(entry).includes(mode)));
         const content = (
             <React.Fragment>
-                {mode === 'add' ? <p className="twextsec-intro">{t('addIntro')}</p> : <>
+                {mode === 'add' ? <p className="twextsec-intro">{t('addIntro')}</p> : nothingToAllow || stopped ?
+                    <p className="twextsec-intro">{t(stopped ? 'revokedStop' : 'revokedOnly')}</p> : <>
                     <p className="twextsec-intro">{t('openReason')}</p>
                     <p className="twextsec-intro">{t('openIntro')} {t('openTrust')}</p>
                     <p className="twextsec-intro">{t('unsandboxedWarning')}</p>
@@ -508,14 +516,16 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                     {/* The foot of the dialog, right-aligned: stopping on the left, the main action on the right. */}
                     <button type="button" data-testid="twextsec-cancel" data-dialog-action="cancel"
                         onClick={this.handleCancel}>{t('stop')}</button>
-                    <button type="button" data-testid="twextsec-individual"
+                    {!stopped && nothingToAllow && <button type="button" data-testid="twextsec-complete" data-dialog-action="confirm"
+                        onClick={this.handleComplete}>{t('openWithoutRevoked')}</button>}
+                    {!stopped && !nothingToAllow && <button type="button" data-testid="twextsec-individual"
                         aria-expanded={this.state.individual}
                         aria-pressed={this.state.individual}
                         disabled={this.state.individual}
-                        onClick={() => this.setState({individual: true})}>{t('reviewIndividually')}</button>
-                    <button type="button" data-testid="twextsec-enable-all"
+                        onClick={() => this.setState({individual: true})}>{t('reviewIndividually')}</button>}
+                    {!stopped && !nothingToAllow && <button type="button" data-testid="twextsec-enable-all"
                         data-dialog-action={this.state.individual ? undefined : 'confirm'}
-                        onClick={this.handleEnableAll}>{t('enableAll')}</button>
+                        onClick={this.handleEnableAll}>{t('enableAll')}</button>}
                     {this.state.individual && <button
                         type="button"
                         data-testid="twextsec-complete"
