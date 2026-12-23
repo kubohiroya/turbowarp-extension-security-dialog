@@ -107,6 +107,8 @@ test('a data: address is a Plus family row only when the catalog lists its exact
     const otherDigest = createHash('sha256').update(`${code}\n`).digest('hex');
     assert.deepEqual(asked.map(value => value.source), Array.from({length: 3}, () => ({type: 'embedded-data'})));
     assert.deepEqual(asked.map(value => value.actualSHA256).sort(), [digest, digest, otherDigest].sort());
+    // The host compares the bytes with this extension's published releases, so it needs to know which.
+    for (const value of asked) assert.deepEqual([value.id, value.execution], ['plus', 'unsandboxed']);
     for (const row of rows.slice(0, 2)) {
         assert.deepEqual(row.state, {trusted: true, plusFamily: true, listedURL});
         assert.equal(row.source.sha256, digest);
@@ -182,4 +184,29 @@ test('embedded bytes that do not match the pinned digest describe nothing', asyn
         sha256: 'd'.repeat(64), dependencies: []}]}, {isTrustedCode: async () => false},
     async () => new TextEncoder().encode('// Name: Liar\n// By: Liar\n'));
     assert.deepEqual(rows[0].metadata, {id: 'k'});
+});
+
+test('an earlier release the host vouches for opens without a review', async () => {
+    const {createHash} = require('node:crypto');
+    const code = '// Name: Plus 1.0.0';
+    const digest = createHash('sha256').update(code).digest('hex');
+    // The catalog now lists another version, so only the release lookup knows these bytes.
+    const catalog = {read: async () => ({catalog: {extensions: [{id: 'plus',
+        url: 'https://cdn.example.test/plus@2.0.0/plus.js', sha256: 'e'.repeat(64)}]}})};
+    const open = async ids => {
+        let review;
+        let shown = 0;
+        createProjectSecurityReview({catalog, trusted: {isTrustedURL: async () => false,
+            isTrustedCode: async value => value.id === 'plus' && value.actualSHA256 === digest},
+        pendingReview: () => null, reviewedArchive: () => undefined, duringApproval: (_vm, run) => run(), styles: {}})
+            .createSecurityReview({install: (_vm, callback) => {review = callback; return () => {};}})
+            .installBatchLoader({vm: {}, defaultURLs: {}, isTrusted: () => false, bannerFor: () => undefined,
+                showReview: (_entries, initial) => {shown++; return initial;}});
+        const answers = await review([{key: 'row', ids,
+            source: {kind: 'legacy', url: `data:text/javascript,${encodeURIComponent(code)}`}}]);
+        return {shown, execution: answers.get('row').execution};
+    };
+    assert.deepEqual(await open(['plus']), {shown: 0, execution: 'unsandboxed'});
+    assert.equal((await open(['other'])).shown, 1);
+    assert.equal((await open([])).shown, 1);
 });

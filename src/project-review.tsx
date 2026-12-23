@@ -182,6 +182,14 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
          * @returns {Function} Restores the VM's previous loading path.
          */
         installBatchLoader ({vm, showReview, defaultURLs, isTrusted, bannerFor}: any) {
+            // An ordinary custom extension carries no execution policy: the VM runs a trusted one unsandboxed.
+            const isTrustedInline = async (ids: readonly string[], digest: string) => {
+                for (const id of ids.length ? ids : [undefined]) {
+                    if (await trusted.isTrustedCode({source: {type: 'embedded-data'}, actualSHA256: digest,
+                        ...(id ? {id, execution: 'unsandboxed'} : {})})) return true;
+                }
+                return false;
+            };
             return install(vm, async (entries, initial) => {
                 // A trusted row is stated, not asked about: the screen gives it no choice.
                 const rows = await Promise.all(entries.map(async entry => {
@@ -190,10 +198,11 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
                     // A project written for standard TurboWarp carries a Plus extension as a data:
                     // address. Its bytes are judged by digest, as a Plus manifest's embedded forms are;
                     // every other ordinary custom extension is trusted by its address alone. A Plus row
-                    // arrives already judged by its address and pinned digest together.
+                    // arrives already judged by its address and pinned digest together. The IDs say which
+                    // extension's published releases to compare the bytes with; they vouch for nothing.
                     const digest = legacy ? await inlineCodeDigest(url) : undefined;
                     const catalogTrusted = legacy && Boolean(digest ?
-                        await trusted.isTrustedCode({source: {type: 'embedded-data'}, actualSHA256: digest}) :
+                        await isTrustedInline(entry.ids, digest) :
                         await trusted.isTrustedURL(url));
                     const vouched = legacy && (isTrusted(url) || catalogTrusted);
                     // The digest goes on the row only once the catalog vouched for it, so the screen
