@@ -102,3 +102,16 @@ test('only complete all-required opening batches preset execution, including ove
     }
     assert.equal(initialDecisions([], 'open').size, 0);
 });
+
+test('a withdrawn row starts and stays denied and offers nothing to choose', () => {
+    const {defaultDecision, executionChoices, initialDecisions, requiresReview} = require('../dist/index.cjs');
+    const row = {key: 'old', ids: ['old'], source: {kind: 'legacy', url: 'https://family.test/old.js'},
+        metadata: {unsandboxed: 'required'}, state: {trusted: true, revoked: true}};
+    const other = {...row, key: 'new', state: undefined};
+    assert.deepEqual(executionChoices(row, 'open'), []);
+    assert.equal(defaultDecision(row, 'open').execution, 'deny');
+    assert.equal(requiresReview([row]), true, 'the person is told why it does not run');
+    const starting = initialDecisions([row, other], 'open', {recorded: new Map([['old', {execution: 'unsandboxed'}]])});
+    assert.equal(starting.get('old').execution, 'deny');
+    assert.equal(starting.get('new').execution, 'unsandboxed');
+});

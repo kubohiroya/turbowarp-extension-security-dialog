@@ -82,6 +82,8 @@ export interface ReviewFailure {
 export interface ReviewEntryState {
     loaded?: boolean;
     trusted?: boolean;
+    /** Set by the host when its catalog withdrew these exact bytes. The row cannot be allowed to run. */
+    revoked?: boolean;
     /** Set by the host's Plus catalog lookup, never by extension-declared metadata. */
     plusFamily?: boolean;
     /**

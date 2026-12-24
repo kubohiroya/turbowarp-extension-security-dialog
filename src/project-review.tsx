@@ -3,7 +3,7 @@ import JSZip from '@turbowarp/jszip';
 import {discoverManifest, LoaderError} from '@kubohiroya/turbowarp-extension-loader';
 import type {ExtensionSpec} from '@kubohiroya/turbowarp-extension-loader';
 import {
-    createDecisionStorage, initialDecisions, loadExtensionInfo, requiresReview
+    createDecisionStorage, initialDecisions, loadExtensionInfo, refuseRevoked, requiresReview
 } from './index.js';
 import {ExtensionReview} from '@kubohiroya/turbowarp-extension-security-dialog/react';
 import {
@@ -15,14 +15,16 @@ import {embeddedExtensionMetadata} from './embedded-extension-name.js';
 import {createCatalogPreviewResolver} from './catalog-preview.js';
 import {createCatalogResourceResolver} from './catalog-resources.js';
 import {createCatalogMatcher, inlineCodeDigest} from './catalog-match.js';
-import type {ReviewEntry} from './review-types.js';
+import type {ReviewDecision, ReviewEntry} from './review-types.js';
 import type {PreviewCatalog} from './catalog-preview.js';
 
 import type {createProjectReviewChannel, ReadEmbeddedReviewFile} from './project-review-channel.js';
 export {embeddedExtensionName} from './embedded-extension-name.js';
 export interface ProjectReviewPorts {
     catalog?: PreviewCatalog;
-    trusted: {ready?(): Promise<void>; listedDigests?: ReadonlySet<unknown>; isTrustedCode(options: any): boolean | Promise<boolean>; isTrustedURL(url: string | undefined): boolean | Promise<boolean>};
+    trusted: {ready?(): Promise<void>; listedDigests?: ReadonlySet<unknown>; isTrustedCode(options: any): boolean | Promise<boolean>; isTrustedURL(url: string | undefined): boolean | Promise<boolean>;
+        /** Withdrawn builds, by digest and by an official address. A host without them withdraws nothing. */
+        isRevoked?(sha256: string): boolean | Promise<boolean>; isRevokedURL?(url: string): boolean | Promise<boolean>};
     pendingReview: ReturnType<typeof createProjectReviewChannel>['pendingPlusReview'];
     reviewedArchive(input: unknown): {project: Record<string, unknown>} | undefined;
     duringApproval<T>(vm: object, run: () => Promise<T>): Promise<T>;
@@ -104,7 +106,8 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
      * @returns {Promise<Array<object>>} One `ReviewEntry` per manifest extension, keyed by its ID.
      */
     const plusReviewRows = (manifest: any, trusted: any, readEmbeddedFile?: ReadEmbeddedReviewFile) => Promise.all(manifest.extensions.map(async (spec: any) => {
-        const [vouched, declared] = await Promise.all([
+        const [revoked, vouched, declared] = await Promise.all([
+            trusted.isRevoked?.(spec.sha256),
             trusted.isTrustedCode({source: spec.source, actualSHA256: spec.sha256}),
             verifiedEmbeddedMetadata(spec, readEmbeddedFile)
         ]);
@@ -121,7 +124,8 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
             source,
             requestedExecution: spec.execution,
             dependencies: [...spec.dependencies],
-            ...(vouched ? {state: {trusted: true, plusFamily: Boolean(family), ...(listed ? {listedURL: listed} : {})}} : {})});
+            ...(revoked ? {state: {revoked: true}} :
+                vouched ? {state: {trusted: true, plusFamily: Boolean(family), ...(listed ? {listedURL: listed} : {})}} : {})});
     }));
 
     const frames = new WeakMap();
@@ -201,10 +205,13 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
                     // arrives already judged by its address and pinned digest together. The IDs say which
                     // extension's published releases to compare the bytes with; they vouch for nothing.
                     const digest = legacy ? await inlineCodeDigest(url) : undefined;
-                    const catalogTrusted = legacy && Boolean(digest ?
+                    // A withdrawn build is neither trusted nor a question: the person cannot allow it.
+                    const revoked = legacy && Boolean(digest ? await trusted.isRevoked?.(digest) :
+                        url && await trusted.isRevokedURL?.(url));
+                    const catalogTrusted = legacy && !revoked && Boolean(digest ?
                         await isTrustedInline(entry.ids, digest) :
                         await trusted.isTrustedURL(url));
-                    const vouched = legacy && (isTrusted(url) || catalogTrusted);
+                    const vouched = legacy && !revoked && (isTrusted(url) || catalogTrusted);
                     // The digest goes on the row only once the catalog vouched for it, so the screen
                     // states it and the catalog's artwork and address can be matched to it.
                     const source = catalogTrusted && digest ? {...entry.source, sha256: digest} : entry.source;
@@ -214,12 +221,16 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
                     const banner = bannerFor({ids: entry.ids, url});
                     return withResources({...entry, source,
                         ...(banner ? {metadata: {...entry.metadata, banner}} : {}),
+                        ...(revoked ? {state: {...entry.state, revoked: true}} : {}),
                         ...(vouched ? {state: {...entry.state, trusted: true, plusFamily,
                             ...(listed ? {listedURL: listed} : {})}} : {})});
                 }));
                 const starting = initialDecisions(rows, 'open', {recorded: initial});
                 if (!requiresReview(rows)) return starting;
-                return duringProjectLoadApproval(vm, () => showReview(rows, starting));
+                const answer: ReadonlyMap<string, ReviewDecision> | null | undefined =
+                    await duringProjectLoadApproval(vm, () => showReview(rows, starting));
+                // The screen offers no way to allow a withdrawn build, and no other answer may either.
+                return answer ? refuseRevoked(rows, answer) : null;
             }, defaultURLs, storage, {
                 identify,
                 // The Plus host opens a channel for the load it drives, so its rows are asked about on

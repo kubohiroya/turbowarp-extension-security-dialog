@@ -809,3 +809,34 @@ test('adding marks cancel and add for the shared action row', () => {
     assert.ok(actions.classList.contains('tw-plus-dialog-actions'));
     view.unmount();
 });
+
+test('a screen with a withdrawn build beside an unlisted one never offers to run the withdrawn one', () => {
+    const view = render({mode: 'open', locale: 'ja', overview: true, entries: [
+        row('old', {kind: 'legacy', url: 'https://example.test/old.js'}, {state: {revoked: true}}),
+        row('other', {kind: 'legacy', url: 'https://example.test/other.js'})]});
+    assert.match(view.rowFor('old').textContent, /取り下げられた版のため、実行できません。/);
+    view.click('twextsec-individual');
+    assert.equal(view.rowFor('old').querySelector('.twextsec-execution'), null);
+    assert.notEqual(view.rowFor('other').querySelector('.twextsec-execution'), null);
+    view.click('twextsec-enable-all');
+    assert.equal(view.answer.get('old').execution, 'deny');
+    assert.equal(view.answer.get('other').execution, 'unsandboxed');
+    view.unmount();
+});
+
+test('with only withdrawn builds the screen explains and offers to open without them', () => {
+    const view = render({mode: 'open', locale: 'ja', overview: true, entries: [
+        row('old', {kind: 'legacy', url: 'https://example.test/old.js'}, {state: {revoked: true}})]});
+    assert.equal(view.host.querySelector('[data-testid="twextsec-enable-all"]'), null);
+    assert.match(view.host.querySelector('[data-testid="twextsec-complete"]').textContent, /動かさずに開く/);
+    view.click('twextsec-complete');
+    assert.equal(view.answer.get('old').execution, 'deny');
+    view.unmount();
+});
+
+test('a withdrawn Plus manifest row leaves only the way out, because refusing it stops the project', () => {
+    const view = render({mode: 'open', locale: 'ja', overview: true, entries: [cacheableRow('old', {state: {revoked: true}})]});
+    assert.deepEqual([...view.host.querySelectorAll('menu button')].map(button => button.dataset.testid), ['twextsec-cancel']);
+    assert.equal(view.rowFor('old').querySelector('fieldset'), null);
+    view.unmount();
+});

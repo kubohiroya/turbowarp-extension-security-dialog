@@ -210,3 +210,63 @@ test('an earlier release the host vouches for opens without a review', async () 
     assert.equal((await open(['other'])).shown, 1);
     assert.equal((await open([])).shown, 1);
 });
+
+function revokedFixture({recorded = undefined, revoked = [], revokedURLs = [], showReview = (_entries, initial) => initial} = {}) {
+    const {installBatchExtensionLoader} = require('../dist/turbowarp.cjs');
+    const loads = [];
+    const shown = [];
+    const loaded = new Set();
+    const vm = {
+        clear() {}, loadProject: async () => {},
+        _loadExtensions: async () => {},
+        extensionManager: {
+            securityManager: {getSandboxMode: () => 'iframe'}, getExtensionURLs: () => ({}),
+            isExtensionLoaded: id => loaded.has(id), isBuiltinExtension: () => false, loadExtensionIdSync() {},
+            loadExtensionURL: async url => {loads.push(url);}
+        }
+    };
+    const project = createProjectSecurityReview({catalog: {read: async () => ({catalog: {extensions: []}})},
+        trusted: {isTrustedURL: async url => url === familyURL, isTrustedCode: async () => false,
+            isRevoked: async digest => revoked.includes(digest), isRevokedURL: async url => revokedURLs.includes(url)},
+        pendingReview: () => null, reviewedArchive: () => undefined, duringApproval: (_vm, run) => run(), styles: {}});
+    project.createSecurityReview({install: installBatchExtensionLoader,
+        storage: {fallbackLoading: 'remote-cacheable', read: async () => recorded ?? new Map(), write: async () => true},
+        identify: async () => 'project'}).installBatchLoader({vm, defaultURLs: {}, isTrusted: () => false,
+        bannerFor: () => undefined, showReview: (entries, initial) => {shown.push(entries); return showReview(entries, initial);}});
+    return {vm, loads, shown, project};
+}
+
+test('a withdrawn build never runs from an address or from embedded code, whatever is answered', async () => {
+    const {createHash} = require('node:crypto');
+    const old = 'https://family.test/old.js';
+    const source = '// ID: embedded\n';
+    const inline = `data:text/javascript,${encodeURIComponent(source)}`;
+    const digest = createHash('sha256').update(source).digest('hex');
+    // A host screen that allows everything, including rows it was told are withdrawn.
+    const view = revokedFixture({revoked: [digest], revokedURLs: [old],
+        showReview: entries => new Map(entries.map(entry => [entry.key, {execution: 'unsandboxed'}]))});
+    await view.vm._loadExtensions(new Set(['old', 'embedded', 'plus']),
+        new Map([['old', old], ['embedded', inline], ['plus', familyURL]]));
+    assert.deepEqual(view.loads, [familyURL], 'another version of the family still opens');
+    assert.deepEqual(view.shown[0].map(entry => entry.state?.revoked === true), [true, true, false]);
+    // The refused addresses are kept so that saving does not lose them.
+    assert.deepEqual(view.vm.extensionManager.getExtensionURLs(), {old, embedded: inline});
+});
+
+test('a permission kept from before the withdrawal is not honoured', async () => {
+    const old = 'https://family.test/old.js';
+    let starting;
+    const view = revokedFixture({revokedURLs: [old], recorded: new Map([[old, {execution: 'unsandboxed'}]]),
+        showReview: (_entries, initial) => {starting = initial; return initial;}});
+    await view.vm._loadExtensions(new Set(['old']), new Map([['old', old]]));
+    assert.equal(starting.get(old).execution, 'deny');
+    assert.deepEqual(view.loads, []);
+});
+
+test('a withdrawn Plus manifest row is stated as withdrawn rather than asked about', async () => {
+    const sha256 = 'e'.repeat(64);
+    const {project} = revokedFixture();
+    const rows = await project.plusReviewRows({extensions: [{id: 'plus', sha256, dependencies: [],
+        source: {type: 'embedded-data'}}]}, {isTrustedCode: async () => true, isRevoked: async digest => digest === sha256});
+    assert.deepEqual(rows[0].state, {revoked: true});
+});
