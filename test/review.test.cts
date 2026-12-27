@@ -161,6 +161,17 @@ test('adding lists the catalog, and ticking one row pulls in what it needs', () 
     view.unmount();
 });
 
+test('adding explains what to choose, in the language of the dialog', () => {
+    for (const [locale, intro] of [
+        ['en', 'Choose the extensions to add to the project. Required extensions are selected automatically.'],
+        ['ja', '作品に追加する機能拡張を選んでください。選んだ機能拡張に必要な機能拡張は自動で選ばれます。']
+    ]) {
+        const view = render({mode: 'add', locale, entries: [catalogRow('a')]});
+        assert.equal(document.querySelector('.twextsec-intro').textContent, intro);
+        view.unmount();
+    }
+});
+
 test('adding answers only for the rows that were chosen', () => {
     const view = render({mode: 'add', entries: [catalogRow('a'), catalogRow('b')]});
     act(() => {
