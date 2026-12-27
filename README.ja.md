@@ -57,6 +57,7 @@ VM は機能拡張を1つずつ読み込み、そのたびに尋ねます。作�
 | `./load-errors` | 作品のエラー表示用の `describeExtensionLoadFailure` と `extensionLoadErrors` |
 | `./project-review`、`./project-review-channel`、`./project-review.css` | ホストが接続する作品を開くときの確認 `createProjectSecurityReview` と `createProjectReviewChannel` |
 | `./catalog-library`、`./catalog-library.css` | 機能拡張の追加画面の React コンポーネント `createCatalogLibrary` |
+| `./gui-security-manager` | GUI 本体の許可の確認と同じ順番待ちに、ホストの画面を加える `extendSecurityManager` |
 | `./build-info` | 公開したビルドの版とソースのリビジョン（後述） |
 
 ## 画面
@@ -301,6 +302,8 @@ const uninstall = installBatchExtensionLoader(vm, review, defaultURLs, createDec
 **`./project-review-channel`。** `createProjectReviewChannel()` は `{openPlusReview, pendingPlusReview, closePlusReview}` を返します。`openPlusReview(vm, manifest, readEmbeddedFile?)` は 1 回の読み込みのためのチャンネルを開き、確認はそこから Plus Manifest（と埋め込みの JS のバイト列）を読み、答えの `decisions` を書き戻します。`pendingPlusReview(vm)` でそれを探し、`closePlusReview(vm, channel)` で閉じます。
 
 **`./project-review`。** `createProjectSecurityReview({catalog, trusted, pendingReview, reviewedArchive, duringApproval, styles})` は `{identifyProject, plusReviewRows, frameFor, createSecurityReview}` を返します。`createSecurityReview()` は VM の前に置くオブジェクトを返し、`installBatchLoader({vm, showReview, defaultURLs, isTrusted, bannerFor})`（VM の読み込み経路を元に戻す関数を返す）、GUI のモーダル用の `render(...)`、`ownsKeyEvent(event)`（キーイベントが確認画面の中で起きたとき true）、`isCancelled(error)` を持ちます。カタログが保証する行は確認を要しません。取り下げられた版（`trusted.isRevoked(sha256)`・`trusted.isRevokedURL(url)` が true の行）は `entry.state.revoked` になり、許可の選択肢を出さず、以前の許可があっても実行しません。`identifyProject(input)` は、覚えた答えのために作品に名前を付けます。Manifest の `uri` があればそれを、なければ `meta` と `projectVersion` を除いた内容の SHA-256 を使います。`embeddedExtensionName` も export します。
+
+**`./gui-security-manager`。** `extendSecurityManager(SecurityManager, {isTrustedExtension, extensionLibrary, Modal}, {installSecurityHost, getReviewedMode, projectState, onDisposeError})` は、GUI の権限の部品にホストをつないだ部品を返します。前の2つの引数は GUI が、3つ目はホストが渡します。画面に出るときに `installSecurityHost(vm, options)` を呼び、その `requestModal(render, cancelValue)` で、GUI 本体の確認と同じ順番待ちに画面を出します。作品を閉じる、VM が替わる、部品が外れるときは `cancelValue` を返し、表示中と順番待ちの確認を断ります。言語は `locale` プロパティから読みます。
 
 **`./catalog-library`。** `createCatalogLibrary({catalog, readSettings, applySettings, loadExtensions, published, loaderEnabled, isRetryable, styles})` は、機能拡張の追加画面の React コンポーネントを返します。カタログを読み、`ExtensionReview`（`add` モード）に表示し、答えをホストのポート（たとえば Loader の `readPlusCatalogSettings` と `applyPlusCatalogSettings`）で適用し、`isRetryable(error)` が許せば「再試行」を出します。`published` を渡すと、公開済みの拡張をアドレスで解決して追加する画面が加わります。
 
