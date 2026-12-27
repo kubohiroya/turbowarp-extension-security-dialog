@@ -2,7 +2,7 @@ const messages: Record<string, Record<string, string>> = {
     en: {
         addTitle: 'Choose extensions',
         openTitle: 'Confirmation: This project wants to run extensions',
-        addIntro: 'Choose what to add. Anything a chosen extension needs is selected for you.',
+        addIntro: 'Choose the extensions to add to the project. Required extensions are selected automatically.',
         openReason: 'To run this project, you need to enable the extensions listed below.',
         openIntro: 'Before the project starts, check the extensions it uses and their creators.',
         openTrust: 'Enable and run them only if you trust the creators of both the project and its extensions and judge them safe to use.',
@@ -71,7 +71,7 @@ const messages: Record<string, Record<string, string>> = {
     ja: {
         addTitle: '機能拡張を選ぶ',
         openTitle: '確認: この作品は機能拡張を使います',
-        addIntro: '追加するものを選んでください。選んだ拡張が必要とするものは自動で選ばれます。',
+        addIntro: '作品に追加する機能拡張を選んでください。選んだ機能拡張に必要な機能拡張は自動で選ばれます。',
         openReason: 'この作品を動かすには、以下の「機能拡張」を有効にする必要があります。',
         openIntro: '作品が動き出す前に、使用する機能拡張とその製作者を確認してください。',
         openTrust: '作品と機能拡張の製作者を信頼でき、安全に使用できると判断した場合にだけ、有効にして実行してください。',
