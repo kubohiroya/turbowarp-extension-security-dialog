@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-extension-security-dialog",
-  "version": "0.17.5",
+  "version": "0.18.0",
   "description": "Batch extension security review, previews and per-project defaults for TurboWarp hosts",
   "type": "module",
   "author": {
@@ -67,6 +67,11 @@
       "types": "./dist/load-errors.d.ts",
       "import": "./dist/load-errors.mjs",
       "require": "./dist/load-errors.cjs"
+    },
+    "./gui-security-manager": {
+      "types": "./dist/gui-security-manager.d.ts",
+      "import": "./dist/gui-security-manager.mjs",
+      "require": "./dist/gui-security-manager.cjs"
     }
   },
   "files": [
