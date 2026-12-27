@@ -80,7 +80,6 @@ export function installBatchExtensionLoader(host: object,
         throw new Error('A VM with an extension manager and security manager is required');
     }
     const originalLoad = vm._loadExtensions;
-    const originalMode = security.getSandboxMode;
     const originalURLs = manager.getExtensionURLs;
     const originalClear = vm.clear;
     const originalProjectLoad = vm.loadProject;
@@ -93,8 +92,14 @@ export function installBatchExtensionLoader(host: object,
     let projects: Promise<unknown> = Promise.resolve();
     let project: ProjectContext | null = null;
 
-    const getSandboxMode = function (url: string) {
-        return modes.has(url) ? modes.get(url) : originalMode.call(security, url);
+    let originalMode: typeof security.getSandboxMode;
+    let getSandboxMode: typeof security.getSandboxMode | undefined;
+    // A host that builds its GUI again, as on a change of language, sets its own policy on the same VM over this one.
+    // Each time, a new function answers for the batch and leaves the rest to the policy it found, which may call this one.
+    const answerForBatch = () => {
+        if (getSandboxMode && security.getSandboxMode === getSandboxMode) return;
+        const previous = originalMode = security.getSandboxMode;
+        security.getSandboxMode = getSandboxMode = url => (modes.has(url) ? modes.get(url) : previous.call(security, url));
     };
     // A refused extension keeps its address so saving the project does not quietly drop it.
     const getExtensionURLs = function () {
@@ -184,7 +189,10 @@ export function installBatchExtensionLoader(host: object,
                 }
                 modes.set(row.source.url, sandboxModeFor(execution));
                 expected.push(...row.ids.filter(id => replaced.has(id)));
-                loading.push(Promise.resolve().then(() => manager.loadExtensionURL(row.source.url)));
+                loading.push(Promise.resolve().then(() => {
+                    answerForBatch();
+                    return manager.loadExtensionURL(row.source.url);
+                }));
             }
             // Drain failures as well as successes before the batch's modes are released.
             const results = await Promise.allSettled(loading);
@@ -239,7 +247,7 @@ export function installBatchExtensionLoader(host: object,
         return pending;
     };
 
-    security.getSandboxMode = getSandboxMode;
+    answerForBatch();
     manager.getExtensionURLs = getExtensionURLs;
     vm.clear = clear;
     vm._loadExtensions = loadExtensions;

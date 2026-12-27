@@ -74,6 +74,40 @@ test('the batch mode does not outlive the batch', async () => {
     uninstall();
 });
 
+test('the chosen mode still reaches the load after the host puts its own policy back', async () => {
+    const {vm, calls, security} = fakeVM();
+    const uninstall = installBatchExtensionLoader(vm, answerAll({execution: 'unsandboxed'}), {});
+    // Changing the language builds the GUI again, and the new one sets the VM's policy as the first one did.
+    const remounted = () => 'iframe';
+    security.getSandboxMode = remounted;
+    await vm._loadExtensions(new Set(['a']), new Map([['a', 'https://example.test/a.js']]));
+    assert.deepEqual(calls.filter(call => call[0] === 'url').map(call => call[2]), ['unsandboxed']);
+    // Anything outside the batch is up to the policy the host set last, also once this is gone.
+    assert.equal(security.getSandboxMode('https://example.test/a.js'), 'iframe');
+    uninstall();
+    assert.equal(security.getSandboxMode, remounted);
+});
+
+test('an extension kept in the sandbox stays there after the host puts its own policy back', async () => {
+    const {vm, calls, security} = fakeVM();
+    const uninstall = installBatchExtensionLoader(vm, answerAll({execution: 'sandboxed'}), {});
+    security.getSandboxMode = () => 'unsandboxed';
+    await vm._loadExtensions(new Set(['a']), new Map([['a', 'https://example.test/a.js']]));
+    assert.deepEqual(calls.filter(call => call[0] === 'url').map(call => call[2]), ['iframe']);
+    uninstall();
+});
+
+test('a policy that asks the one before it still answers after a batch', async () => {
+    const {vm, calls, security} = fakeVM();
+    const uninstall = installBatchExtensionLoader(vm, answerAll({execution: 'unsandboxed'}), {});
+    const before = security.getSandboxMode;
+    security.getSandboxMode = url => before(url);
+    await vm._loadExtensions(new Set(['a']), new Map([['a', 'https://example.test/a.js']]));
+    assert.deepEqual(calls.filter(call => call[0] === 'url').map(call => call[2]), ['unsandboxed']);
+    assert.equal(security.getSandboxMode('https://example.test/a.js'), 'worker');
+    uninstall();
+});
+
 test('an opted-in project reviews a changed URL before replacing its loaded registration', async () => {
     const {vm, calls, manager} = fakeVM({loaded: ['existing']});
     const url = 'data:text/javascript,updated';
