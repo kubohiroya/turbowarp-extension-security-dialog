@@ -33,7 +33,7 @@
 .twextsec-published :focus-visible { outline: 3px solid var(--link-color, #7352d6); outline-offset: 2px; }
 .twextsec-published form > p { flex-basis: 100%; margin: 0; }
 /* Cap the host overlay when the editor is wider than the mobile viewport. */
-[class~="ReactModalPortal"] > :has(> [role="dialog"] .twextsec-review[data-mode="open"]) {
+[class~="ReactModalPortal"] > div:has(> [role="dialog"] .twextsec-review[data-mode="open"]) {
     max-width: 100vw;
     max-height: 100vh;
 }
