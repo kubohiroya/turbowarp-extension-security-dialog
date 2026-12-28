@@ -732,6 +732,35 @@ test('late required declarations preserve the selected sandbox mode without exec
     view.unmount();
 });
 
+test('a declaration that arrives late still warns about a contradicting choice, in both modes', async () => {
+    const url = `data:text/javascript,${encodeURIComponent('// Name: X\n// ID: x\n// Unsandboxed: required\n')}`;
+    for (const entry of [row('x', {kind: 'legacy', url}), catalogRow('x')]) {
+        const mode = entry.source.kind === 'catalog' ? 'add' : 'open';
+        let finish;
+        const read = new Promise(resolve => {finish = resolve;});
+        const view = render({mode, previewCache: null, entries: [entry],
+            loadInfo: async () => {await read; return loadExtensionInfo(url);}});
+        const warning = () => view.rowFor('x').querySelector('.twextsec-contradiction[role="alert"]');
+        const choose = value => act(() => {
+            if (mode === 'open') view.execution('x', value).click();
+            else view.radio('x', 'execution', value).click();
+        });
+        try {
+            assert.equal(warning(), null, mode);
+            await act(async () => {finish(); await new Promise(resolve => setTimeout(resolve, 0));});
+            assert.notEqual(warning(), null, mode);
+            // The warning never changes the choice itself.
+            if (mode === 'open') assert.equal(view.execution('x', 'sandboxed').getAttribute('aria-pressed'), 'true');
+            else assert.equal(view.radio('x', 'execution', 'sandboxed').checked, true);
+            choose('unsandboxed');
+            assert.equal(warning(), null, mode);
+            choose('sandboxed');
+            assert.notEqual(warning(), null, mode);
+            assert.equal(view.answer, undefined);
+        } finally {view.unmount();}
+    }
+});
+
 test('a row says its ID once: beside its name, or as the heading when it has none', async () => {
     const view = render({mode: 'open', entries: [
         cacheableRow('a', {metadata: {name: 'A'}}), cacheableRow('b', {metadata: {}})

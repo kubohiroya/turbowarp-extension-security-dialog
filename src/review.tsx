@@ -418,7 +418,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                 {(loadings.length === 0 || (mode === 'open' && !this.state.individual)) && decision.loading !== undefined && (
                     <p className="twextsec-loading-fixed"><ChoiceLabel kind="loading" option={decision.loading} t={t} /></p>
                 )}
-                {(mode === 'add' || this.state.individual) && contradictsDeclaration(entry, decision) && (
+                {(mode === 'add' || this.state.individual) && contradictsDeclaration({...entry, metadata}, decision) && (
                     <p
                         className="twextsec-contradiction"
                         role="alert"
