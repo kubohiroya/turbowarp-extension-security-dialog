@@ -193,3 +193,35 @@
 .twextsec-wait p { margin: 0 0 8px; }
 .twextsec-wait-source { overflow-wrap: anywhere; font-size: .85em; opacity: .7; }
 .twextsec-wait .twextsec-wait-note { margin-bottom: 0; font-size: .9em; opacity: .8; }
+
+.twextsec-browser {
+    display:flex; flex-direction:column; height:100%; min-height:0;
+    color:var(--text-primary,#25364a); background:var(--ui-modal-background,white); border-radius:.7rem;
+}
+.twextsec-filters,.twextsec-selection-summary {
+    display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; padding:.8rem;
+    background:var(--ui-secondary,#f1f5fb); color:var(--text-primary,#25364a);
+}
+.twextsec-filters select,.twextsec-filters button,.twextsec-selection-summary button {
+    font:inherit; background:var(--ui-modal-background,white); color:inherit; border:1px solid var(--ui-black-transparent,#bac7d6);
+    padding:.5rem; border-radius:.45rem; cursor:pointer; max-width:100%;
+}
+.twextsec-filters button[aria-pressed=true],.twextsec-filters button[data-dialog-action] {
+    background:var(--looks-secondary,#4758be); color:white; margin-inline-start:auto;
+}
+.twextsec-filters button:disabled {opacity:.55;cursor:default}
+.twextsec-results {overflow:auto;flex:1;min-height:0;padding:0 1rem}
+.twextsec-results h3 {font-size:1rem;margin:1.15rem 0 .35rem}
+.twextsec-choice-row {display:flex;align-items:flex-start;border-bottom:1px solid var(--ui-black-transparent,#dfe4ea);padding:.8rem .5rem}
+.twextsec-choice-row label {display:flex;flex:1;gap:.75rem;min-width:0;cursor:pointer;font-size:.9rem;line-height:1.55;overflow-wrap:anywhere}
+.twextsec-choice-row input {flex:none;width:1.15rem;height:1.15rem}
+.twextsec-choice-row small {display:block;margin:.2rem 0;opacity:.85}
+.twextsec-choice-row strong {font-size:1rem}
+.twextsec-choice-row b {display:inline-block;margin-inline:.6rem;color:var(--text-primary,#274c85);background:var(--ui-tertiary,#e7efff);padding:.1rem .5rem;border-radius:.4rem}
+.twextsec-choice-row button {font-size:1.65rem;color:inherit;background:transparent;border:none;cursor:pointer;padding:0 .6rem}
+.twextsec-choice-row button[aria-pressed=true] {color:#c67900}
+.twextsec-selection-summary {max-height: 30%;overflow: auto}
+.twextsec-selection-summary details[open] {flex-basis:100%;overflow-wrap:anywhere}
+.twextsec-selection-summary summary {cursor:pointer}
+.twextsec-selection-summary:has(details[open]) + .twextsec-review {max-height:70%}
+.twextsec-selection-summary + .twextsec-review {max-height:calc(100% - 4.5rem)}
