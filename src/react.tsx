@@ -16,6 +16,7 @@ export interface DialogFrameProps {
 
 export interface ExtensionReviewProps {
     mode: ReviewMode;
+    confirmSelection?: boolean;
     entries: ReviewEntry[];
     initialDecisions?: ReadonlyMap<string, ReviewDecision>;
     locale?: string;

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import {ExtensionReview} from '@kubohiroya/turbowarp-extension-security-dialog/react';
+import {CatalogPicker, type LocalItem, type Pick} from './catalog-picker.js';
+import {catalogDisplay, type CatalogDisplay} from './display.js';
 import {parseExtensionCatalog} from './index.js';
 import type {CatalogEntry, ReviewDecision, ReviewEntry, ReviewFailure} from './index.js';
 import React from 'react';
@@ -42,6 +44,8 @@ interface LibraryVM {
 type Decisions = Map<string, ReviewDecision>;
 /** What the host reads back about an extension the project already has. */
 type RecordedDecision = ReviewDecision & {
+    version?: string;
+    sha256?: string;
     /** The address the project recorded for it, whichever form holds the code. */
     url?: string;
 };
@@ -55,6 +59,9 @@ interface LibraryProps {
     onRequestClose(): void;
 }
 interface LibraryState {
+    display?: CatalogDisplay;
+    recorded?: ReadonlyMap<string, RecordedDecision>;
+    pick?: Pick;
     entries: CatalogEntry[] | null;
     fetchError: boolean;
     denied: boolean;
@@ -84,7 +91,7 @@ const buildPath = (url: string) => url.replace(/(\/npm\/(?:@[^/@]+\/)?[^/@]+)@[^
  * with the blocks on must start from that build, or adding something else would take its blocks away.
  */
 export const startingDecisions = (entries: readonly CatalogEntry[], recorded: ReadonlyMap<string, RecordedDecision>): Decisions =>
-    new Map([...recorded].map(([id, {url, ...decision}]) => {
+    new Map([...recorded].map(([id, {url, version: _version, sha256: _sha256, ...decision}]) => {
         const build = entries.find(entry => entry.id === id)?.startup?.url;
         return [id, url !== undefined && build !== undefined && buildPath(url) === buildPath(build) ?
             {...decision, startup: true as const} : decision];
@@ -108,6 +115,8 @@ export const chosenBuilds = (entries: readonly CatalogEntry[], decisions: Decisi
     });
 
 export interface CatalogLibraryPorts {
+    localItems?(vm: LibraryVM, locale:string): LocalItem[];
+    initialCategory?(vm: LibraryVM): string | undefined;
     catalog: {read(signal: AbortSignal): Promise<{catalog?: unknown; icons?: Record<string, string>}>};
     readSettings(vm: LibraryVM, entries: CatalogEntry[]): Promise<{decisions: ReadonlyMap<string, RecordedDecision>}>;
     applySettings(vm: LibraryVM, selection: {entries: CatalogEntry[]; decisions: Decisions}, options: {signal: AbortSignal}): Promise<string[]>;
@@ -123,7 +132,7 @@ export interface CatalogLibraryPorts {
 }
 
 /** The host supplies its trusted catalog and loading ports, never GUI components. */
-export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPlusCatalogSettings,
+export function createCatalogLibrary({catalog: plusCatalog, localItems, initialCategory, readSettings: readPlusCatalogSettings,
     applySettings: applyPlusCatalogSettings, loadExtensions: loadPlusExtensions,
     published, loaderEnabled: PLUS_EXTENSION_LOADER_ENABLED, isRetryable: isWorthAskingAgain, styles}: CatalogLibraryPorts) {
     class PlusLibrary extends React.PureComponent<LibraryProps, LibraryState> {
@@ -169,7 +178,8 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
                 const entries = parsed.map(entry => Object.hasOwn(icons, entry.id) ?
                     {...entry, metadata: {...entry.metadata, banner: icons[entry.id]}} : entry);
                 const {decisions} = await readPlusCatalogSettings(this.props.vm, entries);
-                if (this.alive) this.setState({entries, decisions: startingDecisions(entries, decisions)});
+                const display = read.catalog && 'display' in Object(read.catalog) ? catalogDisplay(read.catalog, entries) : undefined;
+                if (this.alive) this.setState({entries, display, recorded: decisions, decisions: startingDecisions(entries, decisions)});
             } catch (error) {
                 if (this.alive) {
                     console.error(error);
@@ -186,7 +196,8 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
         async handleComplete (decisions: Decisions | null) {
             if (this.state.busy || this.state.publishedBusy) return;
             if (decisions === null) {
-                this.props.onRequestClose();
+                if (this.state.pick) this.setState({pick: undefined, failure: null});
+                else this.props.onRequestClose();
                 return;
             }
             this.answered = markReplacedBuilds(this.state.decisions, decisions);
@@ -204,17 +215,21 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
          */
         async apply (decisions: Decisions) {
             if (this.state.busy || this.state.publishedBusy) return;
-            const chosen = chosenBuilds(this.state.entries ?? [], decisions);
+            const chosen = chosenBuilds(this.state.pick?.entries ?? this.state.entries ?? [], decisions);
             this.setState({busy: true, denied: false, failure: null});
             this.props.onBusyChange(true);
             try {
-                const loaded = PLUS_EXTENSION_LOADER_ENABLED ?
+                const loaded = !chosen.length ? [] : PLUS_EXTENSION_LOADER_ENABLED ?
                     await applyPlusCatalogSettings(this.props.vm, {entries: chosen, decisions},
                         {signal: this.controller?.signal ?? new AbortController().signal}) :
                     await loadPlusExtensions(this.props.vm, chosen,
                         new Map(chosen.map(entry => [entry.url, decisions.get(entry.id)?.execution ?? 'deny'])),
                         this.props.permissions);
                 if (!this.alive) return;
+                for (const item of this.state.pick?.local || []) {
+                    item.activate();
+                    loaded.push(item.extensionId);
+                }
                 if (loaded.length) {
                     this.props.onCategorySelected(loaded[loaded.length - 1]);
                     this.props.onRequestClose();
@@ -249,7 +264,7 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
         }
         render () {
             const t = text[this.props.locale.startsWith('ja') ? 'ja' : 'en'];
-            const {entries, busy, publishedBusy, denied, failure, fetchError, decisions} = this.state;
+            const {entries, busy, publishedBusy, denied, failure, fetchError, decisions, display, pick} = this.state;
             return (<div className={styles.root}>
                 {this.renderPublished()}
                 {!entries ? <div className={styles.message} role={fetchError ? 'alert' : 'status'}>
@@ -260,17 +275,35 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
                     className={styles.error}
                     role="alert"
                 >{t.denied}</p>}
-                <div hidden={busy || publishedBusy}>
-                    <ExtensionReview
+                {display && <div hidden={busy || publishedBusy || !!pick}>
+                    <CatalogPicker recorded={this.state.recorded} display={display} entries={entries} local={localItems?.(this.props.vm,this.props.locale) || []}
+                        locale={this.props.locale} query={this.props.filterQuery || ''} initialCategory={initialCategory?.(this.props.vm)}
+                        loaded={id=>this.props.vm.extensionManager.isExtensionLoaded(id)}
+                        onReview={pick=>this.setState({pick,denied:false,failure:null})}/>
+                </div>}
+                {(!display || pick) && <div hidden={busy || publishedBusy}>
+                    {pick && <div className="twextsec-selection-summary">
+                        <button type="button" onClick={()=>this.handleComplete(null)}>{this.props.locale.startsWith('ja')?'選択に戻る':'Back to selection'}</button>
+                        <span>{this.props.locale.startsWith('ja')?'重複を除いた合計':'Unique extensions'} {pick.entries.length+pick.local.length}</span>
+                        <details>
+                            <summary>{this.props.locale.startsWith('ja')?'収録内容と依存先':'Members and dependencies'} ({pick.entries.length+pick.local.length})</summary>
+                            {pick.entries.map(entry=><div key={entry.id}>
+                                {pick.direct.has(entry.id) ? (this.props.locale.startsWith('ja')?'直接収録':'Direct') :
+                                    (this.props.locale.startsWith('ja')?'依存先':'Dependency')}　{entry.id}　{this.state.recorded?.get(entry.id)?.version ?? entry.metadata.version}
+                            </div>)}
+                        </details>
+                        {pick.local.map(item=><span key={item.extensionId}>{item.name}</span>)}
+                    </div>}
+                    <ExtensionReview confirmSelection={!!pick}
                         mode="add"
-                        entries={reviewRows(entries, this.props.vm, PLUS_EXTENSION_LOADER_ENABLED)}
+                        entries={reviewRows(pick?.entries || entries, this.props.vm, PLUS_EXTENSION_LOADER_ENABLED)}
                         initialDecisions={decisions}
                         locale={this.props.locale}
                         failure={failure}
                         onRetry={this.handleRetry}
                         onComplete={this.handleComplete}
                     />
-                </div>
+                </div>}
                 {busy && <p role="status">{t.loading}</p>}
                 </>}
             </div>);

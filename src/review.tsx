@@ -195,7 +195,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
             decisions: initialDecisions(props.entries, props.mode, {
                 recorded: props.initialDecisions, fallbackLoading: props.fallbackLoading
             }),
-            chosen: new Set(props.entries.filter(entry => entry.state && entry.state.loaded)
+            chosen: new Set(props.entries.filter(entry => props.confirmSelection || entry.state && entry.state.loaded)
                 .map(entry => entry.key)),
             described: new Map(),
             individual: false
@@ -370,7 +370,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                 itemProps={{'data-key': entry.key, 'data-failed': failure ? 'true' : undefined}}
                 pick={mode === 'add' ? {
                     checked: selection.selected.has(entry.key),
-                    disabled: required || state === 'loaded',
+                    disabled: this.props.confirmSelection || required || state === 'loaded',
                     onToggle: () => this.toggle(entry.key)
                 } : undefined}
                 details={<>

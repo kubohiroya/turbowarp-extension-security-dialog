@@ -28,10 +28,10 @@ export function resolveExtensionSelection(entries: Array<{id: string; dependenci
     const take = (id: string, root: string | null): void => {
         if (root !== null) {
             const roots = requiredBy.get(id) || new Set();
+            if (roots.has(root)) return;
             roots.add(root);
             requiredBy.set(id, roots);
         }
-        if (selected.has(id)) return;
         selected.add(id);
         for (const dependency of byId.get(id)!.dependencies || []) {
             take(dependency, root === null ? id : root);
