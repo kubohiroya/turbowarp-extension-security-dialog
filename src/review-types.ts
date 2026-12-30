@@ -94,6 +94,20 @@ export interface ReviewEntryState {
     error?: ReviewFailure;
 }
 
+/**
+ * An extension whose usual build shows no blocks until its host sets a startup flag.
+ *
+ * The host's catalog says so; the extension's own description does not decide it. With `url` there
+ * is a published build that has the blocks on, and the row offers it. Without one the row only
+ * says that no blocks will appear.
+ */
+export interface StartupBuild {
+    /** The published build with the blocks on. */
+    url?: string;
+    /** What stays off even in that build, by language (`en`, `ja`). */
+    note?: Readonly<Record<string, string>>;
+}
+
 export interface ReviewEntry {
     /** Identifies the row across a session: an extension ID where there is one, else the URL. */
     key: string;
@@ -104,12 +118,18 @@ export interface ReviewEntry {
     requestedExecution?: 'sandboxed' | 'unsandboxed';
     dependencies?: string[];
     state?: ReviewEntryState;
+    /** Set for a catalog row whose usual build shows no blocks. */
+    startup?: StartupBuild;
 }
 
 export interface ReviewDecision {
     execution: ExecutionDecision;
     /** Absent for `legacy` rows: the existing custom-extension path has no loading mode. */
     loading?: LoadingMode;
+    /** The person chose the build with the blocks on (`ReviewEntry.startup.url`). */
+    startup?: true;
+    /** Set by the catalog library when the project already has another build, which this one replaces. */
+    replace?: true;
 }
 
 export type ReviewDecisions = Map<string, ReviewDecision>;
