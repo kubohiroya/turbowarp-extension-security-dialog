@@ -42,6 +42,8 @@ export interface ExtensionMetadata {
     version?: string; license?: string;
     repository?: string; docsURL?: string; banner?: string; package?: string;
     unsandboxed?: string; updatedAt?: string;
+    /** The block icon in the extension's own code, shown when no `banner` is known. */
+    icon?: string;
     /** Version-specific author claim transported by the host catalog, not a permission grant. */
     resourceDeclaration?: ResourceDeclaration;
 }
@@ -91,6 +93,11 @@ export interface ReviewEntryState {
      * the catalog vouched for their digest. Shown as where the code is published; never fetched.
      */
     listedURL?: string;
+    /**
+     * The version the host's catalog offers of this extension, set only when this row is not that
+     * build. The row then says it is an older version, or that its code is not the current one.
+     */
+    latestVersion?: string;
     error?: ReviewFailure;
 }
 

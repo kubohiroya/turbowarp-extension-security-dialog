@@ -79,6 +79,51 @@ for (const [locale, label, unknown] of [['en', 'Version', 'Not stated'], ['ja', 
     });
 }
 
+for (const [locale, older, different] of [
+    ['en', 'This is an older version. The current version is 0.28.0.', 'This code is not the current version, 0.28.0.'],
+    ['ja', '古い版です。現在の最新版は 0.28.0 です。', '現在の最新版 0.28.0 とは異なるコードです。']
+]) {
+    test(`${locale}: a row that is not the current version says so in words and keeps its own picture`, () => {
+        const icon = 'data:image/svg+xml,%3Csvg%2F%3E';
+        const at = version => ({kind: 'legacy', url: `https://cdn.jsdelivr.net/npm/@example/ext@${version}/dist/ext.js`});
+        const embedded = {kind: 'embedded-data', sha256: 'a'.repeat(64)};
+        const state = {latestVersion: '0.28.0'};
+        const view = render({mode: 'open', locale, overview: true, entries: [
+            row('address', at('0.27.0'), {state, metadata: {icon}}),
+            row('prerelease', at('0.28.0-rc.2'), {state}),
+            row('newer', at('0.29.0'), {state}),
+            row('current', at('0.28.0')),
+            row('claim', embedded, {state, metadata: {version: '0.9.0', icon}}),
+            row('unknown', embedded, {state})
+        ]});
+        const says = key => view.rowFor(key).querySelector('.twextsec-outdated')?.textContent;
+        assert.deepEqual(['address', 'prerelease', 'newer', 'current', 'claim', 'unknown'].map(says),
+            [older, older, undefined, undefined, older, different]);
+        for (const key of ['address', 'claim']) {
+            const picture = view.rowFor(key).querySelector('img.twextsec-preview');
+            assert.equal(picture.getAttribute('src'), icon);
+            assert.equal(picture.classList.contains('twextsec-preview-fallback'), false);
+        }
+        assert.ok(view.rowFor('unknown').querySelector('.twextsec-preview-fallback'));
+        view.unmount();
+    });
+}
+
+test('a picture that cannot be shown gives way to the icon in the code before the placeholder', () => {
+    const icon = 'data:image/svg+xml,%3Csvg%2F%3E';
+    const banner = 'data:image/png;base64,broken';
+    const view = render({mode: 'open', overview: true, entries: [cacheableRow('a', {metadata: {banner, icon}})]});
+    const picture = () => view.rowFor('a').querySelector('img.twextsec-preview');
+    assert.equal(picture().getAttribute('src'), banner);
+    act(() => {Simulate.error(picture());});
+    assert.equal(picture().getAttribute('src'), icon);
+    act(() => {Simulate.error(picture());});
+    assert.ok(picture().classList.contains('twextsec-preview-fallback'));
+    act(() => {Simulate.error(picture());});
+    assert.equal(picture(), null);
+    view.unmount();
+});
+
 test('description text keeps newlines, links URLs and email, and treats HTML as text', () => {
     const description = 'See https://example.test/a_(b).\nEmail mailto:one@example.test or two@example.test.\n' +
         '<script>alert(1)</script> https://example.test/help#section。';

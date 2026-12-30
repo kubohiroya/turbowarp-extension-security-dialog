@@ -38,6 +38,17 @@ export const releaseURL = (metadata: ExtensionMetadata) => {
     return `https://github.com/${path[1]}/${path[2].replace(/\.git$/, '')}/releases/tag/${encodeURIComponent(`v${tag}`)}`;
 };
 
+/** Whether an exact version comes before another; false when either is not one. */
+export const isOlderVersion = (version: string | undefined, other: string) => {
+    const parse = (value = '') => /^v?(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?(?:\+[\w.-]+)?$/.exec(value);
+    const [a, b] = [parse(version), parse(other)];
+    if (!a || !b) return false;
+    for (const index of [1, 2, 3]) if (a[index] !== b[index]) return Number(a[index]) < Number(b[index]);
+    // A prerelease comes before its release; two prereleases are compared part by part, numbers as numbers.
+    if (!a[4] || !b[4]) return Boolean(a[4]) && !b[4];
+    return a[4].localeCompare(b[4], 'en', {numeric: true}) < 0;
+};
+
 const RELEASE_ADDRESSES = [
     /^https:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com|esm\.sh)\/(?:@[\w.-]+\/)?[\w.-]+@([^/?#]+)\//,
     /^https:\/\/cdn\.jsdelivr\.net\/gh\/[\w.-]+\/[\w.-]+@v?([^/?#]+)\//,

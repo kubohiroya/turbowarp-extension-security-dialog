@@ -24,7 +24,9 @@ export interface ProjectReviewPorts {
     catalog?: PreviewCatalog;
     trusted: {ready?(): Promise<void>; listedDigests?: ReadonlySet<unknown>; isTrustedCode(options: any): boolean | Promise<boolean>; isTrustedURL(url: string | undefined): boolean | Promise<boolean>;
         /** Withdrawn builds, by digest and by an official address. A host without them withdraws nothing. */
-        isRevoked?(sha256: string): boolean | Promise<boolean>; isRevokedURL?(url: string): boolean | Promise<boolean>};
+        isRevoked?(sha256: string): boolean | Promise<boolean>; isRevokedURL?(url: string): boolean | Promise<boolean>;
+        /** The exact address these bytes were officially published at. It names a release; it approves nothing. */
+        publishedURL?(code: {id: string; sha256: string}): Promise<string | undefined>};
     pendingReview: ReturnType<typeof createProjectReviewChannel>['pendingPlusReview'];
     reviewedArchive(input: unknown): {project: Record<string, unknown>} | undefined;
     duringApproval<T>(vm: object, run: () => Promise<T>): Promise<T>;
@@ -42,7 +44,16 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
     };
     const matchCatalog = createCatalogMatcher(catalog);
     // Display membership requires an ID and URL/digest match independently of execution trust.
-    const familyEntry = async (entry: ReviewEntry) => (await matchCatalog(entry, AbortSignal.timeout(5000))).item;
+    const lookUp = (entry: ReviewEntry, digest?: string) => matchCatalog(entry, AbortSignal.timeout(5000), digest);
+    /** Where vouched code a project carries was published: the catalog's address, or an older release's. */
+    const publishedAt = async (ports: ProjectReviewPorts['trusted'], ids: readonly string[], sha256: string, listed?: string) => {
+        if (listed) return listed;
+        for (const id of ids) {
+            const url = await Promise.resolve(ports.publishedURL?.({id, sha256})).catch(() => undefined);
+            if (url) return url;
+        }
+        return undefined;
+    };
 
     /**
      * The project document a load was handed, whatever form it arrived in.
@@ -114,8 +125,15 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
         const source = typeof spec.source.url === 'string' && spec.source.type.startsWith('remote-') ?
             {kind: spec.source.type, url: spec.source.url, sha256: spec.sha256} : {kind: spec.source.type, sha256: spec.sha256};
         // Bytes the project carries have no address of their own; the catalog's says where they come from.
-        const family = vouched ? await familyEntry({key: spec.id, ids: [spec.id], source}) : undefined;
-        const listed = !('url' in source) ? family?.url : undefined;
+        const {item, latest} = await lookUp({key: spec.id, ids: [spec.id], source});
+        const family = vouched ? item : undefined;
+        const listed = vouched && !('url' in source) ?
+            await publishedAt(trusted, [spec.id], spec.sha256, family?.url) : undefined;
+        const state = {
+            ...(revoked ? {revoked: true} : vouched ?
+                {trusted: true, plusFamily: Boolean(family), ...(listed ? {listedURL: listed} : {})} : {}),
+            ...(latest ? {latestVersion: latest} : {})
+        };
         return withResources({key: spec.id,
             ids: [spec.id],
             // The manifest's own version and publisher win over what the bytes say of themselves.
@@ -124,8 +142,7 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
             source,
             requestedExecution: spec.execution,
             dependencies: [...spec.dependencies],
-            ...(revoked ? {state: {revoked: true}} :
-                vouched ? {state: {trusted: true, plusFamily: Boolean(family), ...(listed ? {listedURL: listed} : {})}} : {})});
+            ...(Object.keys(state).length ? {state} : {})});
     }));
 
     const frames = new WeakMap();
@@ -215,15 +232,19 @@ export function createProjectSecurityReview({catalog, trusted: defaultTrusted, p
                     // The digest goes on the row only once the catalog vouched for it, so the screen
                     // states it and the catalog's artwork and address can be matched to it.
                     const source = catalogTrusted && digest ? {...entry.source, sha256: digest} : entry.source;
-                    const family = catalogTrusted ? await familyEntry({...entry, source}) : undefined;
+                    const {item, latest} = legacy ? await lookUp({...entry, source}, digest) : {item: undefined, latest: undefined};
+                    const family = catalogTrusted ? item : undefined;
                     const plusFamily = Boolean(family);
-                    const listed = digest ? family?.url : undefined;
+                    const listed = catalogTrusted && digest ? await publishedAt(trusted, entry.ids, digest, family?.url) : undefined;
+                    const state = {
+                        ...(revoked ? {revoked: true} : {}),
+                        ...(vouched ? {trusted: true, plusFamily, ...(listed ? {listedURL: listed} : {})} : {}),
+                        ...(latest ? {latestVersion: latest} : {})
+                    };
                     const banner = bannerFor({ids: entry.ids, url});
                     return withResources({...entry, source,
                         ...(banner ? {metadata: {...entry.metadata, banner}} : {}),
-                        ...(revoked ? {state: {...entry.state, revoked: true}} : {}),
-                        ...(vouched ? {state: {...entry.state, trusted: true, plusFamily,
-                            ...(listed ? {listedURL: listed} : {})}} : {})});
+                        ...(Object.keys(state).length ? {state: {...entry.state, ...state}} : {})});
                 }));
                 const starting = initialDecisions(rows, 'open', {recorded: initial});
                 if (!requiresReview(rows)) return starting;

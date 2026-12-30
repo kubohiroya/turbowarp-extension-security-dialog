@@ -71,9 +71,9 @@ export const ExtensionRow = ({metadata, ids = [], locale, statesVersion = false,
     );
     const preview = (
         <ExtensionPreview
-            url={metadata.banner || fallbackBanner}
-            fallback={!metadata.banner}
-            fallbackURL={fallbackBanner}
+            url={metadata.banner || metadata.icon || fallbackBanner}
+            fallbackURLs={[metadata.icon, fallbackBanner].filter((url): url is string => Boolean(url))}
+            placeholderURL={fallbackBanner}
             name={name}
             cache={previewCache}
             locale={locale}

@@ -3,8 +3,10 @@ import type {PreviewCache} from './storage.js';
 interface PreviewProps {
     url: string;
     name: string;
-    fallback: boolean;
-    fallbackURL?: string;
+    /** Tried in order when the picture cannot be shown. */
+    fallbackURLs?: readonly string[];
+    /** The picture that stands for no picture, drawn fainter. */
+    placeholderURL?: string;
     cache?: PreviewCache | null;
     locale?: string;
 }
@@ -88,13 +90,15 @@ export class ExtensionPreview extends React.PureComponent<PreviewProps, {src: st
         if (this.state.src === null) return null;
         return (
             <img
-                className={this.props.fallback || this.state.src === this.props.fallbackURL ?
+                className={this.state.src === this.props.placeholderURL ?
                     'twextsec-preview twextsec-preview-fallback' : 'twextsec-preview'}
                 src={this.state.src}
                 referrerPolicy="no-referrer"
                 onError={() => {
                     this.release();
-                    this.setState({src: this.state.src === this.props.fallbackURL ? null : this.props.fallbackURL || null});
+                    const {url, fallbackURLs = []} = this.props;
+                    const failed = this.state.src?.startsWith('data:') ? this.state.src : url;
+                    this.setState({src: fallbackURLs[fallbackURLs.indexOf(failed) + 1] ?? null});
                 }}
                 alt={formatMessage(this.props.locale, 'preview', {name: this.props.name})}
             />

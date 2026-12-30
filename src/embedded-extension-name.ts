@@ -25,6 +25,7 @@ import {parse} from 'acorn';
 import type {Expression, FunctionExpression, PrivateIdentifier} from 'acorn';
 import {simple} from 'acorn-walk';
 import {parseExtensionMetadata} from '@kubohiroya/turbowarp-extension-security-dialog';
+import {readExtensionIcon} from './extension-icon.js';
 import type {ExtensionMetadata} from './review-types.js';
 
 const headerBytes = 64 * 1024;
@@ -59,6 +60,8 @@ export function embeddedExtensionMetadata(bytes: Uint8Array, id: string): Extens
     const name = embeddedExtensionName(bytes, id, metadata.name);
     if (name) metadata.name = name;
     else delete metadata.name;
+    const icon = metadata.banner ? undefined : readExtensionIcon(new TextDecoder().decode(bytes), id);
+    if (icon) metadata.icon = icon;
     return metadata;
 }
 
