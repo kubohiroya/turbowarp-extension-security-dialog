@@ -23,7 +23,7 @@ before(async () => {
             });
         }
         const candidate = {distribution: {id: 'sample', package: 'sample', version: '1.0.0', name: 'Sample',
-            description: '<script>window.executed = true</script>', license: 'MIT', execution: 'sandboxed',
+            description: '<script>window.executed = true</script>', license: 'MIT', execution: params.get('execution') ?? 'sandboxed',
             bundle: {sha256: 'd'.repeat(64)}, resources: {}}, bytes: new Uint8Array(),
             source: {provider: 'github', repository: 'third-party/sample', tag: 'v1.0.0', commit: 'c'.repeat(40)}};
         function resolved(reference) {
@@ -42,6 +42,7 @@ before(async () => {
             resolve: (reference, {signal}) => wait('inspect:' + reference, signal, resolved(reference)),
             add: (candidate, {signal}) => {
                 window.requestedAddition = candidate.distribution.version;
+                window.requestedExecution = candidate.distribution.execution;
                 return wait('add:' + candidate.distribution.id, signal);
             },
             onBusyChange: state => calls.push('busy:' + state),
@@ -232,3 +233,42 @@ for (const [locale, provider, width, theme] of [['ja', 'npm', 390, 'dark'], ['en
         } finally { await page.close(); }
     });
 }
+
+test('an extension that runs either way is added only in the mode the person chose', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.goto(`${base}/?locale=ja&versions&provider=npm&execution=optional`);
+        await page.getByRole('textbox').fill('@third-party/sample@1.0.0');
+        await page.getByRole('button', {name: '確認', exact: true}).click();
+        await page.evaluate(() => window.finish());
+        const add = page.getByRole('button', {name: '公開拡張を追加'});
+        await add.waitFor();
+        assert.equal(await page.getByRole('radio', {checked: true}).count(), 0, 'neither mode is chosen for the person');
+        assert.equal(await add.isDisabled(), true);
+        await page.getByRole('radio', {name: 'サンドボックス外'}).check();
+        assert.equal(await add.isDisabled(), false);
+
+        await page.getByRole('textbox', {name: 'npm の正確な版'}).fill('1.1.0');
+        await page.getByRole('button', {name: 'この版を確認'}).click();
+        await page.evaluate(() => window.finish());
+        await page.getByText('@third-party/sample@1.1.0').first().waitFor();
+        assert.equal(await add.isDisabled(), true, 'another version asks again');
+        await page.getByRole('radio', {name: 'サンドボックス内'}).check();
+        await add.click();
+        await page.evaluate(() => window.finish());
+        await page.getByRole('status').waitFor({state: 'hidden'});
+        assert.equal(await page.evaluate(() => window.requestedExecution), 'sandboxed');
+    } finally { await page.close(); }
+});
+
+test('a declared mode is shown without a choice', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.goto(`${base}/?locale=en`);
+        await page.getByRole('textbox').fill('sample@1.0.0');
+        await page.getByRole('button', {name: 'Inspect', exact: true}).click();
+        await page.evaluate(() => window.finish());
+        await page.getByRole('button', {name: 'Add published extension'}).waitFor();
+        assert.equal(await page.getByRole('radio').count(), 0);
+    } finally { await page.close(); }
+});

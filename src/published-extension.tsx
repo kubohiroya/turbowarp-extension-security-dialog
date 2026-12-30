@@ -3,6 +3,8 @@ import React from 'react';
 import type {ResourceDeclaration} from '@kubohiroya/turbowarp-extension-manifest/resources';
 import {ResourceDisclosure} from './resources.js';
 
+type ExecutionMode = 'sandboxed' | 'unsandboxed';
+
 export interface PublishedCandidate {
     readonly distribution: {
         readonly id: string;
@@ -11,7 +13,8 @@ export interface PublishedCandidate {
         readonly name: string;
         readonly description: string;
         readonly license: string;
-        readonly execution: 'sandboxed' | 'unsandboxed';
+        /** `optional` runs either way; the person chooses the mode before adding it. */
+        readonly execution: ExecutionMode | 'optional';
         readonly resources: ResourceDeclaration;
         readonly bundle?: {readonly sha256: string};
     };
@@ -22,9 +25,14 @@ export interface PublishedCandidate {
     readonly sourceURL?: string;
 }
 
+/** What is added: the mode is always decided by then. */
+export interface AddedCandidate extends PublishedCandidate {
+    readonly distribution: PublishedCandidate['distribution'] & {readonly execution: ExecutionMode};
+}
+
 export interface PublishedExtensionPorts {
     resolve(reference: string, options: {signal: AbortSignal}): Promise<PublishedCandidate>;
-    add(candidate: PublishedCandidate, options: {signal: AbortSignal}): Promise<void>;
+    add(candidate: AddedCandidate, options: {signal: AbortSignal}): Promise<void>;
 }
 
 interface Props extends PublishedExtensionPorts {
@@ -58,6 +66,7 @@ export function PublishedExtension({locale, resolve, add, blocked, allowReferenc
     const [reference, setReference] = React.useState('');
     const [candidate, setCandidate] = React.useState<PublishedCandidate>();
     const [version, setVersion] = React.useState('');
+    const [chosenMode, setChosenMode] = React.useState<ExecutionMode>();
     const [error, setError] = React.useState('');
     const [phase, setPhase] = React.useState<'idle' | 'working' | 'cancelling'>('idle');
     const operation = React.useRef<AbortController | null>(null);
@@ -79,6 +88,8 @@ export function PublishedExtension({locale, resolve, add, blocked, allowReferenc
     }, []);
     const pending = phase !== 'idle';
     const versionChanged = Boolean(candidate?.source && version.trim() !== selectedVersion(candidate));
+    const declared = candidate?.distribution.execution;
+    const execution = declared === 'optional' ? chosenMode : declared;
     const nextReference = candidate && versionReference(candidate, version);
 
     function cancel() {
@@ -123,6 +134,8 @@ export function PublishedExtension({locale, resolve, add, blocked, allowReferenc
             const resolved = await resolve(value, {signal});
             if (mounted.current && !signal.aborted) {
                 setCandidate(resolved);
+                // Another version is another decision.
+                setChosenMode(undefined);
                 setVersion(selectedVersion(resolved));
                 setReference(value);
             }
@@ -173,17 +186,30 @@ export function PublishedExtension({locale, resolve, add, blocked, allowReferenc
                     '追加する前に、選び直した版を確認してください。')}</p>}
             </form>}
             <p>{candidate.distribution.description}</p>
-            <p>{candidate.distribution.license} · {candidate.distribution.execution === 'sandboxed' ?
-                t('Sandboxed', 'サンドボックス内') : t('Runs outside the sandbox', 'サンドボックス外で実行')}</p>
+            <p>{candidate.distribution.license} · {declared === 'optional' ?
+                t('Runs in or outside the sandbox', 'サンドボックスの内外どちらでも動作') : declared === 'sandboxed' ?
+                    t('Sandboxed', 'サンドボックス内') : t('Runs outside the sandbox', 'サンドボックス外で実行')}</p>
+            {declared === 'optional' && <fieldset disabled={pending || blocked}>
+                <legend>{t('Execution mode', '実行モード')}</legend>
+                {([['sandboxed', t('In the sandbox', 'サンドボックス内')],
+                    ['unsandboxed', t('Outside the sandbox', 'サンドボックス外')]] as const).map(([mode, label]) =>
+                    <label key={mode}><input type="radio" name="twextsec-published-execution" value={mode} checked={chosenMode === mode}
+                        onChange={() => setChosenMode(mode)} />{label}</label>)}
+                <p>{t('Outside the sandbox, it can reach the project, the editor and this site’s data.',
+                    'サンドボックス外では、作品・エディター・このサイトのデータに触れられます。')}</p>
+            </fieldset>}
             <ResourceDisclosure declaration={candidate.distribution.resources} locale={locale} />
             {(candidate.distribution.bundle || candidate.source?.provider === 'github') && <details>
                 <summary>{t('Verified artifact details', '検証済み成果物の詳細')}</summary>
                 {candidate.source?.provider === 'github' && <p>Commit: <code>{candidate.source.commit}</code></p>}
                 {candidate.distribution.bundle && <p>SHA-256: <code>{candidate.distribution.bundle.sha256}</code></p>}
             </details>}
-            <button type="button" disabled={pending || blocked || versionChanged} onClick={() => void run(signal => add(candidate, {signal}), true).then(added => {
-                if (added) onAdded(candidate.distribution.id);
-            })}>{t('Add published extension', '公開拡張を追加')}</button>
+            <button type="button" disabled={pending || blocked || versionChanged || !execution} onClick={() => {
+                if (!execution) return;
+                void run(signal => add({...candidate, distribution: {...candidate.distribution, execution}}, {signal}), true).then(added => {
+                    if (added) onAdded(candidate.distribution.id);
+                });
+            }}>{t('Add published extension', '公開拡張を追加')}</button>
         </div>}
         {pending && <>
             <p role="status">{phase === 'cancelling' ?

@@ -317,7 +317,7 @@ const uninstall = installBatchExtensionLoader(vm, review, defaultURLs, createDec
 
 **`./gui-security-manager`。** `extendSecurityManager(SecurityManager, {isTrustedExtension, extensionLibrary, Modal}, {installSecurityHost, getReviewedMode, projectState, onDisposeError})` は、GUI の権限の部品にホストをつないだ部品を返します。前の2つの引数は GUI が、3つ目はホストが渡します。画面に出るときに `installSecurityHost(vm, options)` を呼び、その `requestModal(render, cancelValue)` で、GUI 本体の確認と同じ順番待ちに画面を出します。作品を閉じる、VM が替わる、部品が外れるときは `cancelValue` を返し、表示中と順番待ちの確認を断ります。言語は `locale` プロパティから読みます。
 
-**`./catalog-library`。** `createCatalogLibrary({catalog, readSettings, applySettings, loadExtensions, published, loaderEnabled, isRetryable, styles})` は、機能拡張の追加画面の React コンポーネントを返します。カタログを読み、`ExtensionReview`（`add` モード）に表示し、答えをホストのポート（たとえば Loader の `readPlusCatalogSettings` と `applyPlusCatalogSettings`）で適用し、`isRetryable(error)` が許せば「再試行」を出します。`published` を渡すと、公開済みの拡張をアドレスで解決して追加する画面が加わります。
+**`./catalog-library`。** `createCatalogLibrary({catalog, readSettings, applySettings, loadExtensions, published, loaderEnabled, isRetryable, styles})` は、機能拡張の追加画面の React コンポーネントを返します。カタログを読み、`ExtensionReview`（`add` モード）に表示し、答えをホストのポート（たとえば Loader の `readPlusCatalogSettings` と `applyPlusCatalogSettings`）で適用し、`isRetryable(error)` が許せば「再試行」を出します。`published` を渡すと、公開済みの拡張をアドレスで解決して追加する画面が加わります。サンドボックスの内外どちらでも動く版（`execution: "optional"`）では、実行モードを選ぶまで追加できず、`published.add` には選んだモードを渡します。
 
 **`ExtensionDevelopment`**（`./react`）は、開発フォルダの接続・自動更新の切替・適用済みのビルド・診断を表示します。[docs/extension-development-ui.ja.md](docs/extension-development-ui.ja.md) に説明があります。
 
