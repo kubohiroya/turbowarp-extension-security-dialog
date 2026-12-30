@@ -17,12 +17,13 @@ import {loadExtensionInfo, unsandboxedRequirement} from './metadata.js';
 import {readInlineExtensionName} from './inline-name.js';
 import {resolveExtensionSelection} from './selection.js';
 import {createPreviewCache} from './storage.js';
+import {StartupChoice} from './startup-choice.js';
 import {ExtensionRow} from './extension-row.js';
 import {createGalleryPreviewResolver} from './gallery-preview.js';
 
 import {
     allRequireUnsandboxed, contradictsDeclaration, executionChoices, initialDecisions, isRevoked, isTrusted, loadingChoices,
-    loadingModes
+    loadingModes, offersStartupBuild
 } from './decisions.js';
 
 /** The bytes travel with the project, so there is no address to fetch from or to print. */
@@ -270,6 +271,12 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
             decisions: new Map(state.decisions).set(key, {...state.decisions.get(key)!, ...change})
         }));
     }
+    chooseBuild (key: string, startup: boolean) {
+        this.setState(state => {
+            const {startup: _previous, ...decision} = state.decisions.get(key)!;
+            return {decisions: new Map(state.decisions).set(key, startup ? {...decision, startup: true} : decision)};
+        });
+    }
     handleBulkExecution (execution: ExecutionDecision) {
         this.setState(state => {
             const decisions = new Map(state.decisions);
@@ -338,6 +345,8 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
         const required = state === 'dependency';
         const roots = required ? [...(selection.requiredBy.get(entry.key) || [])] : [];
         const failure = entry.state && entry.state.error;
+        // The address shown is the one that will load.
+        const source = decision.startup && entry.startup?.url ? entry.startup.url : sourceLabel(entry, t);
         return (
             <ExtensionRow
                 key={entry.key}
@@ -357,8 +366,8 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                     {/* One line: a long address is cut short here and kept whole in the tooltip. */}
                     <p
                         className="twextsec-source"
-                        title={sourceLabel(entry, t)}
-                    >{sourceLabel(entry, t)}</p>
+                        title={source}
+                    >{source}</p>
                     {'sha256' in entry.source && entry.source.sha256 && (
                         <p className="twextsec-digest">{t('digest')} {entry.source.sha256}</p>
                     )}
@@ -381,6 +390,15 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                         failure={failure}
                         onRetry={this.props.onRetry}
                         t={t}
+                    />
+                )}
+                {mode === 'add' && entry.startup && !isRevoked(entry) && (
+                    <StartupChoice
+                        name={entry.key}
+                        startup={entry.startup}
+                        locale={this.props.locale}
+                        chosen={decision.startup === true}
+                        onChange={offersStartupBuild(entry) ? startup => this.chooseBuild(entry.key, startup) : undefined}
                     />
                 )}
                 <div className="twextsec-choices">

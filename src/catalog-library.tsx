@@ -40,6 +40,11 @@ interface LibraryVM {
     };
 }
 type Decisions = Map<string, ReviewDecision>;
+/** What the host reads back about an extension the project already has. */
+type RecordedDecision = ReviewDecision & {
+    /** The address the project recorded for it, whichever form holds the code. */
+    url?: string;
+};
 interface LibraryProps {
     vm: LibraryVM;
     locale: string;
@@ -65,12 +70,46 @@ export const reviewRows = (entries: CatalogEntry[], vm: LibraryVM,
     metadata: entry.metadata,
     source: {kind: loader ? 'catalog' : 'legacy', url: entry.url},
     dependencies: [...(entry.dependencies || [])],
+    ...(entry.startup ? {startup: entry.startup} : {}),
     state: {trusted: true, plusFamily: true, loaded: vm.extensionManager.isExtensionLoaded(entry.id)}
 }));
 
+/** An npm address without its version, so that one build is recognised across releases. */
+const buildPath = (url: string) => url.replace(/(\/npm\/(?:@[^/@]+\/)?[^/@]+)@[^/]+(?=\/)/, '$1');
+
+/**
+ * The starting decisions, with the build each extension already runs.
+ *
+ * The host applies every loaded row again when anything is added, so a project that has the build
+ * with the blocks on must start from that build, or adding something else would take its blocks away.
+ */
+export const startingDecisions = (entries: readonly CatalogEntry[], recorded: ReadonlyMap<string, RecordedDecision>): Decisions =>
+    new Map([...recorded].map(([id, {url, ...decision}]) => {
+        const build = entries.find(entry => entry.id === id)?.startup?.url;
+        return [id, url !== undefined && build !== undefined && buildPath(url) === buildPath(build) ?
+            {...decision, startup: true as const} : decision];
+    }));
+
+/** The decisions, marking each extension whose build was changed from the one the project started with. */
+export const markReplacedBuilds = (starting: Decisions, decisions: Decisions): Decisions =>
+    new Map([...decisions].map(([id, decision]) => {
+        const recorded = starting.get(id);
+        return [id, recorded && Boolean(recorded.startup) !== Boolean(decision.startup) ?
+            {...decision, replace: true as const} : decision];
+    }));
+
+/** The entries to load: each at the address of the build that was chosen for it. */
+export const chosenBuilds = (entries: readonly CatalogEntry[], decisions: Decisions): CatalogEntry[] => entries
+    .filter(entry => decisions.has(entry.id))
+    .map(entry => {
+        const url = decisions.get(entry.id)?.startup ? entry.startup?.url : undefined;
+        const variant = url === undefined ? undefined : entry.variants?.find(build => build.url === url);
+        return variant ? {...entry, url: variant.url, sha256: variant.sha256} : entry;
+    });
+
 export interface CatalogLibraryPorts {
     catalog: {read(signal: AbortSignal): Promise<{catalog?: unknown; icons?: Record<string, string>}>};
-    readSettings(vm: LibraryVM, entries: CatalogEntry[]): Promise<{decisions: Decisions}>;
+    readSettings(vm: LibraryVM, entries: CatalogEntry[]): Promise<{decisions: ReadonlyMap<string, RecordedDecision>}>;
     applySettings(vm: LibraryVM, selection: {entries: CatalogEntry[]; decisions: Decisions}, options: {signal: AbortSignal}): Promise<string[]>;
     loadExtensions(vm: LibraryVM, entries: CatalogEntry[], modes: Map<string, string>, permissions: any): Promise<string[]>;
     published?: {
@@ -130,7 +169,7 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
                 const entries = parsed.map(entry => Object.hasOwn(icons, entry.id) ?
                     {...entry, metadata: {...entry.metadata, banner: icons[entry.id]}} : entry);
                 const {decisions} = await readPlusCatalogSettings(this.props.vm, entries);
-                if (this.alive) this.setState({entries, decisions});
+                if (this.alive) this.setState({entries, decisions: startingDecisions(entries, decisions)});
             } catch (error) {
                 if (this.alive) {
                     console.error(error);
@@ -150,8 +189,8 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
                 this.props.onRequestClose();
                 return;
             }
-            this.answered = decisions;
-            await this.apply(decisions);
+            this.answered = markReplacedBuilds(this.state.decisions, decisions);
+            await this.apply(this.answered);
         }
         /**
          * Ask again with the answer that just failed, as the screen's "Try again" requests.
@@ -165,7 +204,7 @@ export function createCatalogLibrary({catalog: plusCatalog, readSettings: readPl
          */
         async apply (decisions: Decisions) {
             if (this.state.busy || this.state.publishedBusy) return;
-            const chosen = (this.state.entries ?? []).filter(entry => decisions.has(entry.id));
+            const chosen = chosenBuilds(this.state.entries ?? [], decisions);
             this.setState({busy: true, denied: false, failure: null});
             this.props.onBusyChange(true);
             try {

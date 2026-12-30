@@ -48,6 +48,10 @@ export const loadingChoices = (entry: ReviewEntry): LoadingMode[] => (
         entry.source.kind === 'remote-cacheable' ? ['remote-cacheable', 'remote-non-cacheable'] : []
 );
 
+/** Whether the row offers a second build, the one with its blocks on. Only a row being added does. */
+export const offersStartupBuild = (entry: ReviewEntry) =>
+    entry.source.kind === 'catalog' && !isRevoked(entry) && Boolean(entry.startup?.url);
+
 /**
  * What a row may be allowed to do.
  *
@@ -112,7 +116,8 @@ export function initialDecisions(entries: ReviewEntry[], mode: ReviewMode, {
         const execution = !allRequired && executionChoices(entry, mode).includes(previous.execution) ?
             previous.execution : base.execution;
         const loading = previous.loading !== undefined && loadingChoices(entry).includes(previous.loading) ? previous.loading : base.loading;
-        return [entry.key, loading === undefined ? {execution} : {execution, loading}];
+        return [entry.key, {execution, ...(loading === undefined ? {} : {loading}),
+            ...(previous.startup && offersStartupBuild(entry) ? {startup: true as const} : {})}];
     }));
 }
 

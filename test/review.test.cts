@@ -880,3 +880,48 @@ test('a withdrawn Plus manifest row leaves only the way out, because refusing it
     assert.equal(view.rowFor('old').querySelector('fieldset'), null);
     view.unmount();
 });
+
+test('a row whose usual build shows no blocks says so, and offers the build that does', () => {
+    const url = 'https://example.test/a.startup-flags.js';
+    const trusted = {state: {trusted: true}};
+    const view = render({mode: 'add', locale: 'ja', entries: [
+        catalogRow('a', {...trusted, startup: {url, note: {en: 'Part only', ja: '一部だけ使えます。'}}}),
+        catalogRow('b', {...trusted, startup: {}}),
+        catalogRow('c', trusted)
+    ]});
+    const text = 'この版は、既定ではブロックが出ません。';
+    assert.match(view.rowFor('a').textContent, new RegExp(text));
+    assert.match(view.rowFor('a').textContent, /一部だけ使えます。/);
+    assert.match(view.rowFor('b').textContent, new RegExp(text));
+    // With no build to offer there is nothing to choose.
+    assert.equal(view.rowFor('b').querySelector('input[name="startup-b"]'), null);
+    assert.equal(view.rowFor('c').querySelector('.twextsec-startup'), null);
+    // The author's default stays the default, and the address follows the choice.
+    assert.equal(view.radio('a', 'startup', 'off').checked, true);
+    assert.equal(view.rowFor('a').querySelector('.twextsec-source').textContent, 'https://example.test/a.js');
+    act(() => {Simulate.change(view.radio('a', 'startup', 'on'));});
+    assert.equal(view.rowFor('a').querySelector('.twextsec-source').textContent, url);
+    for (const key of ['a', 'b']) act(() => {Simulate.change(view.rowFor(key).querySelector('input[type="checkbox"]'));});
+    act(() => {Simulate.change(view.radio('a', 'loading', 'embedded-file'));});
+    view.click('twextsec-complete');
+    assert.deepEqual([...view.answer], [['a', {execution: 'unsandboxed', loading: 'embedded-file', startup: true}],
+        ['b', {execution: 'unsandboxed', loading: 'remote-cacheable'}]]);
+    view.unmount();
+});
+
+test('a chosen build can be undone, starts chosen when recorded, and is not offered on opening', () => {
+    const startup = {url: 'https://example.test/a.startup-flags.js'};
+    const entries = [catalogRow('a', {state: {trusted: true, loaded: true}, startup})];
+    const initialDecisions = new Map([['a', {execution: 'unsandboxed', loading: 'embedded-file', startup: true}]]);
+    const view = render({mode: 'add', entries, initialDecisions});
+    assert.equal(view.radio('a', 'startup', 'on').checked, true);
+    view.click('twextsec-complete');
+    assert.equal(view.answer.get('a').startup, true);
+    act(() => {Simulate.change(view.radio('a', 'startup', 'off'));});
+    view.click('twextsec-complete');
+    assert.deepEqual(view.answer.get('a'), {execution: 'unsandboxed', loading: 'embedded-file'});
+    view.unmount();
+    const opening = render({mode: 'open', entries: [cacheableRow('a', {startup})]});
+    assert.equal(opening.host.querySelector('.twextsec-startup'), null);
+    opening.unmount();
+});

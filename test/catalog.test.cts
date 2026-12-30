@@ -106,3 +106,16 @@ test('catalog variants must be HTTPS builds with digests and addresses of their 
     assert.throws(() => parse([{url: 'https://example.test/k.js', sha256: hexOf('b')}]), /Duplicate extension URL/);
     assert.throws(() => parse([{url: 'https://example.test/v.js'}]), /sha256 must be text/);
 });
+
+test('a catalog says when the usual build shows no blocks, and which listed build does', () => {
+    const variants = [{url: 'https://example.test/k-on.js', sha256: hexOf('b')}];
+    const parse = extra => parseExtensionCatalog(catalog([entry('k', {sha256: hexOf('a'), ...extra})]))[0];
+    assert.equal(parse({}).startup, undefined);
+    assert.deepEqual(parse({startup: {}}).startup, {});
+    assert.deepEqual(parse({variants, startup: {url: variants[0].url, note: {en: 'Part', ja: '一部'}}}).startup,
+        {url: variants[0].url, note: {en: 'Part', ja: '一部'}});
+    // A build without a digest of its own is never offered.
+    assert.throws(() => parse({startup: {url: variants[0].url}}), /must be a variant/);
+    assert.throws(() => parse({variants, startup: {url: 'https://example.test/other.js'}}), /must be a variant/);
+    assert.throws(() => parse({startup: true}), /must be an object/);
+});

@@ -1,4 +1,4 @@
-import type {ExtensionMetadata} from './review-types.js';
+import type {ExtensionMetadata, StartupBuild} from './review-types.js';
 import {parseResourceDeclaration} from '@kubohiroya/turbowarp-extension-manifest/resources';
 export interface CatalogCategory {
     id: string; title: string; titleJa?: string; order: number;
@@ -18,6 +18,12 @@ export interface CatalogEntry {
      * library always uses `url`.
      */
     variants?: readonly CatalogVariant[];
+    /**
+     * Present when the build at `url` shows no blocks until a startup flag is set. Its own `url`,
+     * always one of `variants`, is the build with the blocks on; without one there is no such
+     * build to offer.
+     */
+    startup?: StartupBuild;
     dependencies: readonly string[]; metadata: ExtensionMetadata; category?: CatalogCategory;
 }
 
@@ -160,6 +166,20 @@ export function parseExtensionCatalog(data: unknown): CatalogEntry[] {
                 if (!(/^[0-9a-f]{64}$/).test(sha256)) fail(`Invalid variant sha256 for ${id}`);
                 return Object.freeze({url: variantURL, sha256});
             }));
+        }
+        if (source.startup !== undefined) {
+            const startup = object(source.startup, `${id} startup`);
+            const build: StartupBuild = {};
+            if (startup.url !== undefined) {
+                // Only a listed build has a digest, and with it the catalog's word for its bytes.
+                build.url = reviewURL(startup.url, `${id} startup url`);
+                if (!entry.variants?.some(variant => variant.url === build.url)) fail(`${id} startup url must be a variant`);
+            }
+            if (startup.note !== undefined) {
+                build.note = Object.freeze(Object.fromEntries(Object.entries(object(startup.note, `${id} startup note`))
+                    .map(([locale, value]) => [locale, string(value, 'startup note', 512)])));
+            }
+            entry.startup = Object.freeze(build);
         }
         if (source.category !== undefined) {
             const category = string(source.category, 'category', 128);

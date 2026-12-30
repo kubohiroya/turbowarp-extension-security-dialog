@@ -188,7 +188,12 @@ its name, and the manifest's `version` and `publisher` win over the header. Thes
 resource declaration.
 When one release ships an extension in more than one build (an authoring and a playback build, say), its catalog item
 can list the others as `variants: [{url, sha256}]`. Bytes of any listed build match that extension, and `listedURL` is
-the address of the build that matched. Adding from the library always uses `url`. `catalogDigests(entries)` returns the
+the address of the build that matched. When the build at `url` shows no blocks until a
+startup flag is set, add `startup: {url?, note?: {en, ja}}`: the row for adding it says so, and with `startup.url` (one of
+`variants`) offers the build that has its blocks on. The build at `url` stays the default, and `note` says what stays off
+even then. A project that already uses the other build is recognised by the `url` that `readSettings` returns, its version
+aside. When the person changes the build of an extension the project has, the decision given to `applySettings` carries
+`replace: true`. Otherwise adding from the library uses `url`. `catalogDigests(entries)` returns the
 digests of every listed build.
 
 ### Using one row of the list
