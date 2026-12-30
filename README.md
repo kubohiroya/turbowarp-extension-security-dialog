@@ -173,6 +173,12 @@ without a link. The description preserves line breaks and turns HTTP(S) URLs, `m
 email addresses into links. The creator's registered contact (`authorURL`) appears to the right of
 their name; HTTP(S) and `mailto:` are supported, and it is omitted when there is none. HTML is
 shown as text, and following a link does not change which extensions are selected.
+Every row of the review screen states a version: the one its address names, when that is an exact release on an npm CDN
+(jsDelivr, unpkg, esm.sh) or GitHub, and otherwise the extension's own `Version:` claim. With neither it says "Not stated".
+A row that is not the catalog's current build says "This is an older version" with the current one, and code a project carries
+without a known version says it is not the current version. With `trusted.publishedURL({id, sha256})` from the host, vouched code
+inside a project also names the address, and so the release, it was published at. Pictures do not depend on the version either:
+when neither the catalog nor the header names one, the block icon in the extension's own code is read as text, never run.
 
 Execution trust and family membership are separate: only rows with host-confirmed
 `entry.state.plusFamily` use the Plus mark. Other trusted rows use an unbranded check.

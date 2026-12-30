@@ -30,6 +30,8 @@ export interface ExtensionRowProps {
     /** The extension IDs; shown beside the name, or as the name when the extension has none. */
     ids?: readonly string[];
     locale?: string;
+    /** Says so when no version is known, instead of leaving it out. For a row someone has to judge. */
+    statesVersion?: boolean;
     /** Marks the row as trusted by the host. */
     trusted?: boolean;
     /** The host confirmed membership in the TurboWarp Plus family. Independent of execution trust. */
@@ -51,7 +53,7 @@ export interface ExtensionRowProps {
  * picture, what it says it does and who made it. The review screen and any other list of
  * extensions draw the same row, so an extension looks the same wherever it is offered.
  */
-export const ExtensionRow = ({metadata, ids = [], locale, trusted = false, plusFamily = false, pick, previewCache, itemProps, details,
+export const ExtensionRow = ({metadata, ids = [], locale, statesVersion = false, trusted = false, plusFamily = false, pick, previewCache, itemProps, details,
     children}: ExtensionRowProps) => {
     const t = (key: string) => formatMessage(locale, key);
     const declaredName = metadata.name?.trim();
@@ -69,9 +71,9 @@ export const ExtensionRow = ({metadata, ids = [], locale, trusted = false, plusF
     );
     const preview = (
         <ExtensionPreview
-            url={metadata.banner || fallbackBanner}
-            fallback={!metadata.banner}
-            fallbackURL={fallbackBanner}
+            url={metadata.banner || metadata.icon || fallbackBanner}
+            fallbackURLs={[metadata.icon, fallbackBanner].filter((url): url is string => Boolean(url))}
+            placeholderURL={fallbackBanner}
             name={name}
             cache={previewCache}
             locale={locale}
@@ -108,6 +110,7 @@ export const ExtensionRow = ({metadata, ids = [], locale, trusted = false, plusF
                         aria-label={`${t('extensionPage')}: ${name}`}
                     >{badge}</a>
                 ) : badge)}
+                {!metadata.version && statesVersion && <span>{t('version')} {t('versionUnknown')}</span>}
                 {metadata.version && (release ? (
                     <a
                         href={release}

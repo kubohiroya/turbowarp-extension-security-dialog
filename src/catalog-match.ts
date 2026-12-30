@@ -79,8 +79,25 @@ export const catalogDigests = (entries: readonly CatalogEntry[]) => new Set(entr
     ...(item.sha256 ? [item.sha256] : []), ...(item.variants ?? []).map(variant => variant.sha256)
 ]));
 
+/** The npm package an exact jsDelivr address serves. */
+const npmPackage = (url: string) => /^https:\/\/cdn\.jsdelivr\.net\/npm\/((?:@[\w.-]+\/)?[\w.-]+)@/.exec(url)?.[1];
+
+/**
+ * The version the catalog offers of a row's extension, when the row is some other build of it.
+ *
+ * An address must be of the same npm package. Code a project carries has only its ID to go by,
+ * which is why the screen says no more about it than that it is not the current code.
+ */
+const latestVersion = (entries: readonly CatalogEntry[], entry: ReviewEntry) => {
+    const url = 'url' in entry.source && !entry.source.url.startsWith('data:') ? entry.source.url : undefined;
+    return entries.find(item => entry.ids.includes(item.id) &&
+        (url === undefined || (npmPackage(url) !== undefined && npmPackage(url) === npmPackage(item.url))))?.metadata.version;
+};
+
 export interface CatalogMatch {
     item?: CatalogEntry;
+    /** Set only without `item`: the version the catalog offers instead. */
+    latest?: string;
     icons: Record<string, string>;
 }
 
@@ -99,6 +116,8 @@ export function createCatalogMatcher(catalog?: PreviewCatalog) {
         })).catch(() => { pending = undefined; return {entries: [], icons: {}}; });
         const {entries, icons} = await pending;
         if (signal.aborted) return {icons};
-        return {item: findCatalogEntry(entries, entry, digest), icons};
+        const item = findCatalogEntry(entries, entry, digest);
+        const latest = item ? undefined : latestVersion(entries, entry);
+        return {item, icons, ...(latest ? {latest} : {})};
     };
 }

@@ -1,3 +1,4 @@
+import {readExtensionIcon} from './extension-icon.js';
 import type {ExtensionMetadata} from './review-types.js';
 import {reviewURL} from './catalog.js';
 import {contactURL} from './display-urls.js';
@@ -153,6 +154,13 @@ export function unsandboxedRequirement(metadata: ExtensionMetadata) {
     return 'unknown';
 }
 
+/** The declared fields, and the icon in the code itself for when they name no picture. */
+const withIcon = (source: string): ExtensionMetadata => {
+    const metadata = parseExtensionMetadata(source);
+    const icon = readExtensionIcon(source, metadata.id);
+    return icon ? {...metadata, icon} : metadata;
+};
+
 /**
  * Fetch an extension's source so its own description can be read, without running it.
  * @param {string} url The extension's address.
@@ -168,7 +176,7 @@ export async function loadExtensionInfo(url: string, signal?: AbortSignal) {
         await new Promise(resolve => setTimeout(resolve, 0));
         if (signal && signal.aborted) throw new Error('Extension metadata request aborted');
         const source = decodeExtensionDataURL(url);
-        return {source, metadata: parseExtensionMetadata(source)};
+        return {source, metadata: withIcon(source)};
     }
     // This reads display metadata without executing code. HTTP sources used by local editors
     // need the same descriptions and images as HTTPS sources; catalog loading stays stricter.
@@ -176,7 +184,7 @@ export async function loadExtensionInfo(url: string, signal?: AbortSignal) {
     const response = await fetch(address, {signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
     if (!response.ok) throw new Error(`Extension request failed (HTTP ${response.status})`);
     const source = await response.text();
-    const metadata = parseExtensionMetadata(source);
+    const metadata = withIcon(source);
     if (metadata.banner) {
         try {
             metadata.banner = new URL(metadata.banner, response.url || address).href;

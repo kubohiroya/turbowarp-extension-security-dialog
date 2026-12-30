@@ -89,6 +89,7 @@
 .twextsec-id, .twextsec-source, .twextsec-digest { overflow-wrap: anywhere; font-size: .8em; opacity: .7; }
 .twextsec-source { margin: 2px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .twextsec-digest { margin: 2px 0 0; }
+.twextsec-outdated { margin: 4px 0; padding: 2px 8px; border-left: 4px solid #d97706; font-size: .9em; font-weight: bold; }
 .twextsec-about, .twextsec-claim { margin: 2px 0 0; font-size: .9em; }
 .twextsec-about { white-space: pre-wrap; overflow-wrap: anywhere; }
 .twextsec-about:empty { display: none; }

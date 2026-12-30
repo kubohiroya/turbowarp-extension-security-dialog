@@ -19,6 +19,7 @@ import {resolveExtensionSelection} from './selection.js';
 import {createPreviewCache} from './storage.js';
 import {StartupChoice} from './startup-choice.js';
 import {ExtensionRow} from './extension-row.js';
+import {isOlderVersion, versionInURL} from './display-urls.js';
 import {createGalleryPreviewResolver} from './gallery-preview.js';
 
 import {
@@ -338,7 +339,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
         const {mode} = this.props;
         const t = this.t.bind(this);
         const decision = this.state.decisions.get(entry.key)!;
-        const metadata = this.metadataOf(entry);
+        const described = this.metadataOf(entry);
         const executions = this.executionOptions(entry);
         const loadings = isRevoked(entry) ? [] : loadingChoices(entry);
         const state = mode === 'add' ? selection.stateOf(entry.key) : null;
@@ -347,12 +348,22 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
         const failure = entry.state && entry.state.error;
         // The address shown is the one that will load.
         const source = decision.startup && entry.startup?.url ? entry.startup.url : sourceLabel(entry, t);
+        // The address names the release that loads; what the code says of itself is only a claim.
+        const version = versionInURL(decision.startup && entry.startup?.url || ('url' in entry.source ? entry.source.url : undefined)) ??
+            versionInURL(entry.state?.listedURL) ?? described.version;
+        const metadata = {...described, ...(version ? {version} : {})};
+        // Which release this is must never be left to a missing picture or a long address.
+        const latest = entry.state?.latestVersion;
+        const inline = !('url' in entry.source) || entry.source.url.startsWith('data:');
+        const outdated = latest && (isOlderVersion(version, latest) ? t('outdated', {latest}) :
+            inline ? t('notLatest', {latest}) : undefined);
         return (
             <ExtensionRow
                 key={entry.key}
                 metadata={metadata}
                 ids={entry.ids}
                 locale={this.props.locale}
+                statesVersion
                 trusted={isTrusted(entry)}
                 plusFamily={entry.state?.plusFamily === true}
                 previewCache={this.props.previewCache}
@@ -363,6 +374,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
                     onToggle: () => this.toggle(entry.key)
                 } : undefined}
                 details={<>
+                    {outdated && <p className="twextsec-outdated" role="note">{outdated}</p>}
                     {/* One line: a long address is cut short here and kept whole in the tooltip. */}
                     <p
                         className="twextsec-source"
