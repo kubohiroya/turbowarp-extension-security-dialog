@@ -47,6 +47,38 @@ for (const locale of ['en', 'ja']) for (const contact of [
     });
 }
 
+for (const [locale, label, unknown] of [['en', 'Version', 'Not stated'], ['ja', 'バージョン', '記載なし']]) {
+    test(`${locale}: every row states a version, from its address before its own claim`, () => {
+        const embedded = {kind: 'embedded-data', sha256: 'a'.repeat(64)};
+        const at = url => ({kind: 'legacy', url});
+        const npm = 'https://cdn.jsdelivr.net/npm/@example/ext';
+        const expected = {
+            address: '0.27.0', claim: '0.27.0', gh: '1.2.0', release: '1.3.0-rc.1', listed: '0.28.0', own: '3.1.0',
+            range: unknown, latest: unknown, plain: unknown, silent: unknown, inline: unknown
+        };
+        for (const overview of [true, false]) {
+            const view = render({mode: 'open', locale, overview, entries: [
+                row('address', at(`${npm}@0.27.0/dist/ext.js`)),
+                row('claim', at(`${npm}@0.27.0/dist/ext.js`), {metadata: {version: '9.9.9'}}),
+                row('gh', at('https://cdn.jsdelivr.net/gh/example/ext@v1.2.0/ext.js')),
+                row('release', at('https://github.com/example/ext/releases/download/v1.3.0-rc.1/ext.js')),
+                row('listed', embedded, {state: {trusted: true, listedURL: `${npm}@0.28.0/dist/ext.js`}}),
+                row('own', embedded, {metadata: {version: '3.1.0'}}),
+                row('range', at(`${npm}@0.27/dist/ext.js`)),
+                row('latest', at(`${npm}@latest/dist/ext.js`)),
+                row('plain', at('https://example.test/1.2.3/ext.js')),
+                row('silent', embedded),
+                row('inline', at('data:text/javascript,//%20https://unpkg.com/ext@1.0.0/ext.js'))
+            ]});
+            for (const [key, version] of Object.entries(expected)) {
+                assert.equal(view.rowFor(key).querySelector('.twextsec-head').lastElementChild.textContent,
+                    `${label} ${version}`, key);
+            }
+            view.unmount();
+        }
+    });
+}
+
 test('description text keeps newlines, links URLs and email, and treats HTML as text', () => {
     const description = 'See https://example.test/a_(b).\nEmail mailto:one@example.test or two@example.test.\n' +
         '<script>alert(1)</script> https://example.test/help#section。';

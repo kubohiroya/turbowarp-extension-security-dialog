@@ -37,3 +37,22 @@ export const releaseURL = (metadata: ExtensionMetadata) => {
     const tag = version.replace(/^v/, '');
     return `https://github.com/${path[1]}/${path[2].replace(/\.git$/, '')}/releases/tag/${encodeURIComponent(`v${tag}`)}`;
 };
+
+const RELEASE_ADDRESSES = [
+    /^https:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com|esm\.sh)\/(?:@[\w.-]+\/)?[\w.-]+@([^/?#]+)\//,
+    /^https:\/\/cdn\.jsdelivr\.net\/gh\/[\w.-]+\/[\w.-]+@v?([^/?#]+)\//,
+    /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/download\/v?([^/?#]+)\//
+];
+
+/**
+ * The exact version an address names, or undefined. A range or a tag such as `latest` can serve
+ * other code tomorrow, so it is not one.
+ */
+export const versionInURL = (value: unknown) => {
+    if (typeof value !== 'string' || value.startsWith('data:')) return;
+    for (const address of RELEASE_ADDRESSES) {
+        const version = address.exec(value)?.[1];
+        if (version && /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(version)) return version;
+    }
+    return;
+};

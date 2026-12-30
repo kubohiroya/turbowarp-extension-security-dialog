@@ -173,6 +173,8 @@ without a link. The description preserves line breaks and turns HTTP(S) URLs, `m
 email addresses into links. The creator's registered contact (`authorURL`) appears to the right of
 their name; HTTP(S) and `mailto:` are supported, and it is omitted when there is none. HTML is
 shown as text, and following a link does not change which extensions are selected.
+Every row of the review screen states a version: the one its address names, when that is an exact release on an npm CDN
+(jsDelivr, unpkg, esm.sh) or GitHub, and otherwise the extension's own `Version:` claim. With neither it says "Not stated".
 
 Execution trust and family membership are separate: only rows with host-confirmed
 `entry.state.plusFamily` use the Plus mark. Other trusted rows use an unbranded check.
