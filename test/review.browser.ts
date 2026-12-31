@@ -135,6 +135,17 @@ for (const locale of ['en', 'ja']) for (const theme of ['light', 'dark']) for (c
         });
 }
 
+test('only the choice for every extension is tinted among the choices above the list', async () => {
+    const page = await browser.newPage();
+    try {
+        await page.goto(`${base}/?locale=en`);
+        const tints = await page.locator('.twextsec-bulk > .twextsec-choice').evaluateAll(choices => choices.map(choice =>
+            [choice.querySelector('input').name, getComputedStyle(choice).backgroundColor !== 'rgba(0, 0, 0, 0)']));
+        assert.ok(tints.some(([name]) => name === 'execution-all'));
+        for (const [name, tinted] of tints) assert.equal(tinted, name === 'execution-all', name);
+    } finally {await page.close();}
+});
+
 for (const locale of ['en', 'ja']) for (const theme of ['light', 'dark']) {
     for (const mobile of [false, true]) {
         test(`${locale}/${theme}/${mobile ? 'mobile' : 'desktop'}: notice preserves the list and dismisses without changing decisions`,

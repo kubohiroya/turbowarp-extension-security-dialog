@@ -153,6 +153,34 @@ test('missing or unusable link metadata leaves the row readable and selectable',
     view.unmount();
 });
 
+test('an opened project marks the overlay of its dialog and clears the mark', () => {
+    const app = document.getElementById('app');
+    const portal = document.createElement('div');
+    portal.className = 'ReactModalPortal';
+    portal.innerHTML = '<div><div role="dialog"></div></div>';
+    document.body.append(portal);
+    app.removeAttribute('id');
+    portal.querySelector('[role="dialog"]').id = 'app';
+    const marked = () => portal.firstElementChild.hasAttribute('data-twextsec-open-review');
+    const opened = render({mode: 'open', overview: true, entries: [cacheableRow('a')]});
+    assert.equal(marked(), true);
+    render({mode: 'add', entries: [catalogRow('a')]});
+    assert.equal(marked(), false);
+    render({mode: 'open', overview: true, entries: [cacheableRow('a')]});
+    assert.equal(marked(), true);
+    opened.unmount();
+    assert.equal(marked(), false);
+    portal.remove();
+    app.id = 'app';
+});
+
+test('no rule asks a box around the code area what is inside it', () => {
+    // Such a rule makes the browser check every block of a large project whenever anything is added to the page.
+    const css = require('node:fs').readFileSync('src/review.css', 'utf8');
+    const rules = [...css.matchAll(/[^{}]*:has\([^{}]*(?=\{)/g)].map(([selector]) => selector.trim());
+    assert.deepEqual(rules, ['.twextsec-selection-summary:has(details[open]) + .twextsec-review']);
+});
+
 function render(props) {
     const host = document.getElementById('app');
     let answer;

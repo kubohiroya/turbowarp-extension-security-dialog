@@ -125,7 +125,7 @@ const Choices = <T extends Choice>({name, value, options, disabled, label, onCha
     name: string; value: T | null | undefined; options: T[]; disabled?: boolean;
     label: string; onChange: (option: T) => void; t: Translate;
 }) => (
-    <fieldset className="twextsec-choice">
+    <fieldset className="twextsec-choice" data-name={name}>
         <legend>{label}</legend>
         {options.map(option => (
             <label key={option}>
@@ -184,6 +184,8 @@ const ExecutionButtons = ({value, options, onChange, t}: {
  */
 export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, ReviewState> {
     private readonly controller: AbortController;
+    private readonly root = React.createRef<HTMLDivElement>();
+    private overlay: Element | null = null;
     constructor (props: ExtensionReviewProps) {
         super(props);
         this.handleBulkExecution = this.handleBulkExecution.bind(this);
@@ -203,10 +205,27 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
         this.controller = new AbortController();
     }
     componentDidMount () {
+        this.markOverlay();
         this.describe();
+    }
+    componentDidUpdate () {
+        this.markOverlay();
     }
     componentWillUnmount () {
         this.controller.abort();
+        this.overlay?.removeAttribute('data-twextsec-open-review');
+    }
+    /**
+     * The stylesheet caps the host's overlay by this mark. Finding it with `:has()` would make the browser check every
+     * block of the editor whenever anything is added to the page.
+     */
+    private markOverlay () {
+        const overlay = this.props.mode === 'open' ?
+            this.root.current?.closest('[class~="ReactModalPortal"] > div') ?? null : null;
+        if (overlay === this.overlay) return;
+        this.overlay?.removeAttribute('data-twextsec-open-review');
+        overlay?.setAttribute('data-twextsec-open-review', '');
+        this.overlay = overlay;
     }
     /** Read descriptions and gallery pictures independently; neither blocks the person's answer. */
     async describe () {
@@ -526,7 +545,7 @@ export class ExtensionReview extends React.PureComponent<ExtensionReviewProps, R
             </React.Fragment>
         );
         const body = (
-            <div className="twextsec-review" data-mode={mode} data-individual={this.state.individual}>
+            <div ref={this.root} className="twextsec-review" data-mode={mode} data-individual={this.state.individual}>
                 {mode === 'add' ? <div className="twextsec-scroll">{content}</div> : content}
                 {anyUnsandboxed && (mode === 'add' || this.state.individual) && <UnsandboxedWarning t={t} />}
                 {mode === 'add' ? <menu className="twextsec-actions tw-plus-dialog-actions">
