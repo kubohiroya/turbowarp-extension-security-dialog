@@ -124,7 +124,7 @@
     "@kubohiroya/turbowarp-extension-loader": "^0.19.2",
     "@turbowarp/jszip": "4.0.0"
   },
-  "packageManager": "pnpm@11.28.8",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=24"
   },
