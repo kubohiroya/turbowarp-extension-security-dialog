@@ -178,7 +178,7 @@ test('no rule asks a box around the code area what is inside it', () => {
     // Such a rule makes the browser check every block of a large project whenever anything is added to the page.
     const css = require('node:fs').readFileSync('src/review.css', 'utf8');
     const rules = [...css.matchAll(/[^{}]*:has\([^{}]*(?=\{)/g)].map(([selector]) => selector.trim());
-    assert.deepEqual(rules, ['.twextsec-selection-summary:has(details[open]) + .twextsec-review']);
+    assert.deepEqual(rules, []);
 });
 
 function render(props) {

@@ -13,7 +13,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
       - run: pnpm exec playwright install --with-deps chromium
-      - run: node --test test/wait.browser.ts test/review.browser.ts test/gallery.browser.ts test/published-extension.browser.ts test/extension-development.browser.ts
+      - run: node --test test/wait.browser.ts test/catalog-library.browser.ts test/review.browser.ts test/gallery.browser.ts test/published-extension.browser.ts test/extension-development.browser.ts
 
   lowest-dependencies:
     # Each ranged @kubohiroya dependency at the lowest version its range admits
