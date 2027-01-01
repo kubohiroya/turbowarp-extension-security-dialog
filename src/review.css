@@ -223,5 +223,3 @@
 .twextsec-selection-summary {max-height: 30%;overflow: auto}
 .twextsec-selection-summary details[open] {flex-basis:100%;overflow-wrap:anywhere}
 .twextsec-selection-summary summary {cursor:pointer}
-.twextsec-selection-summary:has(details[open]) + .twextsec-review {max-height:70%}
-.twextsec-selection-summary + .twextsec-review {max-height:calc(100% - 4.5rem)}

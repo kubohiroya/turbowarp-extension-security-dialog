@@ -5,16 +5,36 @@
     min-width: 0;
     max-width: 1100px;
     margin: 0 auto;
+    display: flex;
+    flex-direction: column;
 }
 
+/* The steps share the height left below the field for published extensions, so their actions stay in
+   view. A short window keeps a usable list, and the host scrolls instead. */
 .root > div:not([hidden]) {
-    height: 100%;
+    flex: 1 0 0;
     min-width: 0;
+    min-height: 18rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.root > :global(.twextsec-published) {
+    flex: none;
+}
+
+.root > div > :global(.twextsec-browser) {
+    flex: 1;
+}
+
+.root > div > :global(.twextsec-selection-summary) {
+    flex: none;
 }
 
 .root :global(.twextsec-review) {
-    height: 100%;
+    flex: 1;
     min-width: 0;
+    min-height: 0;
     overflow: auto;
     padding: 1rem;
     background: var(--ui-modal-background, white);
@@ -31,6 +51,7 @@
 }
 
 .message {
+    align-items: flex-start;
     padding: 1rem;
     background: var(--ui-modal-background, white);
     color: var(--ui-modal-foreground, inherit);
