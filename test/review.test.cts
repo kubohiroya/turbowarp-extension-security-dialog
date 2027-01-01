@@ -852,7 +852,11 @@ test('a declaration that arrives late still warns about a contradicting choice, 
         });
         try {
             assert.equal(warning(), null, mode);
-            await act(async () => {finish(); await new Promise(resolve => setTimeout(resolve, 0));});
+            // Reading the source takes as long as it takes, so wait for the warning itself.
+            finish();
+            for (let tries = 0; tries < 200 && !warning(); tries++) {
+                await act(async () => {await new Promise(resolve => setTimeout(resolve, 5));});
+            }
             assert.notEqual(warning(), null, mode);
             // The warning never changes the choice itself.
             if (mode === 'open') assert.equal(view.execution('x', 'sandboxed').getAttribute('aria-pressed'), 'true');
